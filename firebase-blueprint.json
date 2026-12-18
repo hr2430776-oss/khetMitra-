@@ -1,0 +1,481 @@
+{
+  "entities": {
+    "AdminAccount": {
+      "title": "AdminAccount",
+      "description": "Verified platform administrator record granting elevated moderation and fleet recovery permissions.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Verified Google account email of the administrator."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Strict admin role indicator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin entry was updated."
+        }
+      },
+      "required": ["email", "role", "createdAt", "updatedAt"]
+    },
+    "PartnerAccount": {
+      "title": "PartnerAccount",
+      "description": "Persistent machine-owner partner profile and login metadata stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique partner identifier matching backend record ID."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the authenticated account syncing this partner profile."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Full name of the machinery owner."
+        },
+        "businessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Fleet or agro service business name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Partner sign-in email address."
+        },
+        "mobile": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^[0-9]{10,15}$",
+          "description": "10-digit Indian mobile number."
+        },
+        "village": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Partner village or town."
+        },
+        "district": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Partner district."
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Partner state."
+        },
+        "fleetCountDeclared": {
+          "type": "number",
+          "description": "Declared machinery fleet count."
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["pending", "verified", "rejected"],
+          "description": "Admin verification state."
+        },
+        "verificationNote": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional admin verification note."
+        },
+        "isOnline": {
+          "type": "boolean",
+          "description": "Current duty online/offline state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "fullName",
+        "businessName",
+        "email",
+        "mobile",
+        "village",
+        "district",
+        "state",
+        "fleetCountDeclared",
+        "verificationStatus",
+        "isOnline",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnerOperatorAccount": {
+      "title": "PartnerOperatorAccount",
+      "description": "Operator/driver account linked to a parent PartnerAccount.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique operator identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning partner/admin."
+        },
+        "partnerId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Foreign key referencing /partnerAccounts/{partnerId}."
+        },
+        "partnerBusinessName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Parent fleet business name."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Operator full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Operator Gmail sign-in ID."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^[0-9]{10,15}$",
+          "description": "Operator mobile number."
+        },
+        "assignedMachineId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional assigned machine ID."
+        },
+        "assignedMachineTitle": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Optional assigned machine title."
+        },
+        "assignedRegNumber": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Optional assigned vehicle registration number."
+        },
+        "isOnline": {
+          "type": "boolean",
+          "description": "Operator live duty status."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether operator login is enabled."
+        },
+        "acceptedCount": {
+          "type": "number",
+          "description": "Total accepted orders count."
+        },
+        "rejectedCount": {
+          "type": "number",
+          "description": "Total rejected orders count."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "partnerId",
+        "partnerBusinessName",
+        "name",
+        "email",
+        "phone",
+        "isOnline",
+        "active",
+        "acceptedCount",
+        "rejectedCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PartnerMachine": {
+      "title": "PartnerMachine",
+      "description": "Registered agricultural machine listing with unit pricing, photo reference, and geographical location.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique machine listing identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning partner/admin."
+        },
+        "partnerId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Foreign key referencing /partnerAccounts/{partnerId}."
+        },
+        "partnerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Partner business display name."
+        },
+        "machineTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Machine listing display title."
+        },
+        "serviceCategory": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Machinery category identifier."
+        },
+        "brandModel": {
+          "type": "string",
+          "maxLength": 140,
+          "description": "Make and model of the machine."
+        },
+        "regNumber": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Vehicle or equipment registration number."
+        },
+        "fuelType": {
+          "type": "string",
+          "enum": ["Diesel", "Electric", "Hybrid", "Tractor PTO"],
+          "description": "Fuel or power source."
+        },
+        "fuelIncluded": {
+          "type": "boolean",
+          "description": "Whether fuel is included in the rate."
+        },
+        "operatorIncluded": {
+          "type": "boolean",
+          "description": "Whether driver/operator is included."
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["acres", "hours", "trips", "bigha", "katha", "quintals", "tonnes", "kg"],
+          "description": "Billing unit for rate calculation."
+        },
+        "baseRatePerUnit": {
+          "type": "number",
+          "description": "Base price in INR per billing unit."
+        },
+        "minOrderUnits": {
+          "type": "number",
+          "description": "Minimum units per booking."
+        },
+        "serviceRadiusKm": {
+          "type": "number",
+          "description": "Service coverage radius in kilometers."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Machine description and working notes."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 250000,
+          "description": "Compact image URL or thumbnail data URI."
+        },
+        "locationLabel": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Village/stand geographical label."
+        },
+        "machineLat": {
+          "type": "number",
+          "description": "Shared GPS latitude."
+        },
+        "machineLng": {
+          "type": "number",
+          "description": "Shared GPS longitude."
+        },
+        "isOnline": {
+          "type": "boolean",
+          "description": "Machine availability status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "partnerId",
+        "partnerName",
+        "machineTitle",
+        "serviceCategory",
+        "brandModel",
+        "regNumber",
+        "fuelType",
+        "fuelIncluded",
+        "operatorIncluded",
+        "unit",
+        "baseRatePerUnit",
+        "minOrderUnits",
+        "serviceRadiusKm",
+        "description",
+        "isOnline",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CredentialBackup": {
+      "title": "CredentialBackup",
+      "description": "Owner-scoped salted scrypt password hash record enabling login recovery across container restarts without storing plaintext passwords.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Credential record ID matching entityId."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner/admin."
+        },
+        "entityType": {
+          "type": "string",
+          "enum": ["partner", "operator"],
+          "description": "Account type for credential restoration."
+        },
+        "entityId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Linked partnerId or operatorId."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Sign-in email address."
+        },
+        "passwordHash": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 300,
+          "description": "Salted scrypt password hash (never plaintext)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "entityType",
+        "entityId",
+        "email",
+        "passwordHash",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminAccount" },
+      "description": "Bootstrapped administrator accounts."
+    },
+    "/partnerAccounts/{partnerId}": {
+      "schema": { "$ref": "#/entities/PartnerAccount" },
+      "description": "Persistent partner owner login profiles and verification status."
+    },
+    "/partnerOperators/{operatorId}": {
+      "schema": { "$ref": "#/entities/PartnerOperatorAccount" },
+      "description": "Persistent operator login profiles linked to a partner account."
+    },
+    "/partnerMachines/{machineId}": {
+      "schema": { "$ref": "#/entities/PartnerMachine" },
+      "description": "Persistent machine listings with billing unit, photo, and GPS location."
+    },
+    "/partnerCredentials/{credentialId}": {
+      "schema": { "$ref": "#/entities/CredentialBackup" },
+      "description": "Strictly owner/admin-scoped salted password hash backups for recovery."
+    }
+  }
+}

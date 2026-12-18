@@ -1,0 +1,6 @@
+{
+  "name": "KhetMitra - Agri Loyalty & Services",
+  "description": "Customer loyalty, digital membership cards, and farming equipment service booking platform with automated tier upgrades.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

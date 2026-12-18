@@ -1,0 +1,478 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Safety Net: Default deny catch-all rule
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 's.soman2007@gmail.com'
+      );
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 3 && val.size() <= 160;
+    }
+
+    function isValidMobile(val) {
+      return val is string && val.size() >= 10 && val.size() <= 15 && val.matches('^[0-9]{10,15}$');
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(data, field) {
+      return !(field in data) || (data[field] is number || data[field] is int);
+    }
+
+    function isValidAdminAccount(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt', 'updatedAt'])
+        && isValidEmail(data.email)
+        && data.role == 'admin'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartnerAccount(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'fullName',
+          'businessName',
+          'email',
+          'mobile',
+          'village',
+          'district',
+          'state',
+          'fleetCountDeclared',
+          'verificationStatus',
+          'isOnline',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'fullName',
+          'businessName',
+          'email',
+          'mobile',
+          'village',
+          'district',
+          'state',
+          'fleetCountDeclared',
+          'verificationStatus',
+          'verificationNote',
+          'isOnline',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && (data.ownerUid == request.auth.uid || isAdmin())
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 140
+        && isValidEmail(data.email)
+        && isValidMobile(data.mobile)
+        && data.village is string && data.village.size() >= 1 && data.village.size() <= 100
+        && data.district is string && data.district.size() >= 1 && data.district.size() <= 100
+        && data.state is string && data.state.size() >= 1 && data.state.size() <= 80
+        && (data.fleetCountDeclared is number || data.fleetCountDeclared is int)
+        && data.fleetCountDeclared >= 1 && data.fleetCountDeclared <= 500
+        && data.verificationStatus in ['pending', 'verified', 'rejected']
+        && isValidOptionalString(data, 'verificationNote', 300)
+        && data.isOnline is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartnerOperator(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'partnerId',
+          'partnerBusinessName',
+          'name',
+          'email',
+          'phone',
+          'isOnline',
+          'active',
+          'acceptedCount',
+          'rejectedCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'partnerId',
+          'partnerBusinessName',
+          'name',
+          'email',
+          'phone',
+          'assignedMachineId',
+          'assignedMachineTitle',
+          'assignedRegNumber',
+          'isOnline',
+          'active',
+          'acceptedCount',
+          'rejectedCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && isValidId(data.partnerId)
+        && (data.ownerUid == request.auth.uid || isAdmin())
+        && data.partnerBusinessName is string && data.partnerBusinessName.size() >= 1 && data.partnerBusinessName.size() <= 140
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidEmail(data.email)
+        && isValidMobile(data.phone)
+        && isValidOptionalString(data, 'assignedMachineId', 128)
+        && isValidOptionalString(data, 'assignedMachineTitle', 140)
+        && isValidOptionalString(data, 'assignedRegNumber', 64)
+        && data.isOnline is bool
+        && data.active is bool
+        && (data.acceptedCount is number || data.acceptedCount is int)
+        && data.acceptedCount >= 0
+        && (data.rejectedCount is number || data.rejectedCount is int)
+        && data.rejectedCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartnerMachine(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'partnerId',
+          'partnerName',
+          'machineTitle',
+          'serviceCategory',
+          'brandModel',
+          'regNumber',
+          'fuelType',
+          'fuelIncluded',
+          'operatorIncluded',
+          'unit',
+          'baseRatePerUnit',
+          'minOrderUnits',
+          'serviceRadiusKm',
+          'description',
+          'isOnline',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'partnerId',
+          'partnerName',
+          'machineTitle',
+          'serviceCategory',
+          'brandModel',
+          'regNumber',
+          'fuelType',
+          'fuelIncluded',
+          'operatorIncluded',
+          'unit',
+          'baseRatePerUnit',
+          'minOrderUnits',
+          'serviceRadiusKm',
+          'description',
+          'photoUrl',
+          'locationLabel',
+          'machineLat',
+          'machineLng',
+          'isOnline',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && isValidId(data.partnerId)
+        && (data.ownerUid == request.auth.uid || isAdmin())
+        && data.partnerName is string && data.partnerName.size() >= 1 && data.partnerName.size() <= 140
+        && data.machineTitle is string && data.machineTitle.size() >= 1 && data.machineTitle.size() <= 140
+        && data.serviceCategory is string && data.serviceCategory.size() >= 1 && data.serviceCategory.size() <= 80
+        && data.brandModel is string && data.brandModel.size() <= 140
+        && data.regNumber is string && data.regNumber.size() <= 64
+        && data.fuelType in ['Diesel', 'Electric', 'Hybrid', 'Tractor PTO']
+        && data.fuelIncluded is bool
+        && data.operatorIncluded is bool
+        && data.unit in ['acres', 'hours', 'trips', 'bigha', 'katha', 'quintals', 'tonnes', 'kg']
+        && (data.baseRatePerUnit is number || data.baseRatePerUnit is int)
+        && data.baseRatePerUnit > 0
+        && (data.minOrderUnits is number || data.minOrderUnits is int)
+        && data.minOrderUnits >= 1
+        && (data.serviceRadiusKm is number || data.serviceRadiusKm is int)
+        && data.serviceRadiusKm >= 1
+        && data.description is string && data.description.size() <= 1000
+        && isValidOptionalString(data, 'photoUrl', 250000)
+        && isValidOptionalString(data, 'locationLabel', 160)
+        && isValidOptionalNumber(data, 'machineLat')
+        && isValidOptionalNumber(data, 'machineLng')
+        && data.isOnline is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCredentialBackup(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerUid',
+          'entityType',
+          'entityId',
+          'email',
+          'passwordHash',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerUid',
+          'entityType',
+          'entityId',
+          'email',
+          'passwordHash',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && (data.ownerUid == request.auth.uid || isAdmin())
+        && data.entityType in ['partner', 'operator']
+        && isValidId(data.entityId)
+        && isValidEmail(data.email)
+        && data.passwordHash is string && data.passwordHash.size() >= 20 && data.passwordHash.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Admin Collection ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerifiedUser() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId)
+        && isVerifiedUser()
+        && isValidAdminAccount(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (request.auth.uid == adminId && request.auth.token.email == 's.soman2007@gmail.com' && incoming().email == 's.soman2007@gmail.com')
+          || isAdmin()
+        );
+      allow update: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdminAccount(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- Partner Owner Accounts (PII-Scoped) ---
+    match /partnerAccounts/{partnerId} {
+      allow get: if isValidId(partnerId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(partnerId)
+        && isVerifiedUser()
+        && isValidPartnerAccount(incoming())
+        && incoming().id == partnerId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().verificationStatus == 'pending' || isAdmin());
+      allow update: if isValidId(partnerId)
+        && isVerifiedUser()
+        && isValidPartnerAccount(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && existing().verificationStatus != 'rejected'
+            && incoming().verificationStatus == existing().verificationStatus
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName',
+              'businessName',
+              'email',
+              'mobile',
+              'village',
+              'district',
+              'state',
+              'fleetCountDeclared',
+              'isOnline',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(partnerId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // --- Partner Operator Logins (Relational Parent Check) ---
+    match /partnerOperators/{operatorId} {
+      allow get: if isValidId(operatorId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(operatorId)
+        && isVerifiedUser()
+        && isValidPartnerOperator(incoming())
+        && incoming().id == operatorId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/partnerAccounts/$(incoming().partnerId))
+        && (
+          get(/databases/$(database)/documents/partnerAccounts/$(incoming().partnerId)).data.ownerUid == request.auth.uid
+          || isAdmin()
+        );
+      allow update: if isValidId(operatorId)
+        && isVerifiedUser()
+        && isValidPartnerOperator(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().partnerId == existing().partnerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'partnerBusinessName',
+              'name',
+              'email',
+              'phone',
+              'assignedMachineId',
+              'assignedMachineTitle',
+              'assignedRegNumber',
+              'isOnline',
+              'active',
+              'acceptedCount',
+              'rejectedCount',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(operatorId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // --- Partner Machinery Listings (Relational Parent Check) ---
+    match /partnerMachines/{machineId} {
+      allow get: if isValidId(machineId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(machineId)
+        && isVerifiedUser()
+        && isValidPartnerMachine(incoming())
+        && incoming().id == machineId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/partnerAccounts/$(incoming().partnerId))
+        && (
+          get(/databases/$(database)/documents/partnerAccounts/$(incoming().partnerId)).data.ownerUid == request.auth.uid
+          || isAdmin()
+        );
+      allow update: if isValidId(machineId)
+        && isVerifiedUser()
+        && isValidPartnerMachine(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().partnerId == existing().partnerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'partnerName',
+              'machineTitle',
+              'serviceCategory',
+              'brandModel',
+              'regNumber',
+              'fuelType',
+              'fuelIncluded',
+              'operatorIncluded',
+              'unit',
+              'baseRatePerUnit',
+              'minOrderUnits',
+              'serviceRadiusKm',
+              'description',
+              'photoUrl',
+              'locationLabel',
+              'machineLat',
+              'machineLng',
+              'isOnline',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(machineId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // --- Salted Password Hash Backup (Strictly Owner/Admin Only) ---
+    match /partnerCredentials/{credentialId} {
+      allow get: if isValidId(credentialId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(credentialId)
+        && isVerifiedUser()
+        && isValidCredentialBackup(incoming())
+        && incoming().id == credentialId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(credentialId)
+        && isVerifiedUser()
+        && isValidCredentialBackup(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().entityType == existing().entityType
+        && incoming().entityId == existing().entityId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'email',
+              'passwordHash',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(credentialId) && isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+  }
+}

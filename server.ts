@@ -1,0 +1,56 @@
+import express from 'express';
+import http from 'http';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { createServer as createViteServer } from 'vite';
+import { apiRouter } from './server/routes.ts';
+import { attachTrackingWebSocketServer } from './server/trackingWs.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+async function startServer() {
+  const app = express();
+  const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+  const isProd = process.env.NODE_ENV === 'production';
+
+  app.use(express.json({ limit: '5mb' }));
+
+  // Mount API router
+  app.use('/api', apiRouter);
+
+  // Health check endpoint
+  app.get('/healthz', (_req, res) => {
+    res.json({ status: 'healthy', app: 'KhetMitra', timestamp: new Date().toISOString() });
+  });
+
+  if (!isProd) {
+    // Development mode: attach Vite middleware
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+
+    app.use(vite.middlewares);
+  } else {
+    // Production mode: serve built assets from dist
+    const distPath = path.resolve(__dirname, 'dist');
+    app.use(express.static(distPath));
+
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  const httpServer = http.createServer(app);
+  attachTrackingWebSocketServer(httpServer);
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`🌾 KhetMitra Server running on http://0.0.0.0:${PORT} (HTTP + WS /ws/tracking)`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Fatal error starting KhetMitra server:', err);
+  process.exit(1);
+});
