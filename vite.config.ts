@@ -14,9 +14,9 @@ export default defineConfig(() => {
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icon.svg'],
         manifest: {
           id: '/',
-          name: 'KhetMitra | कृषि यंत्र व सदस्यता',
-          short_name: 'KhetMitra',
-          description: 'खेतमित्र - आधुनिक कृषि मशीनरी सेवा, खेत नाप व डिजिटल किसान सदस्यता',
+          name: 'KrishNova | Innovation That Grows With Farmers.',
+          short_name: 'KrishNova',
+          description: 'Transforming Agriculture through Technology. Smart Machinery Rentals, Digital Farmer Marketplace, AI-Powered Farming Solutions — Building a Smarter Agricultural Future.',
           theme_color: '#064e3b',
           background_color: '#f8fafc',
           display: 'standalone',
@@ -80,7 +80,7 @@ export default defineConfig(() => {
               urlPattern: /\/api\/.*/i,
               handler: 'NetworkFirst',
               options: {
-                cacheName: 'khetmitra-api-cache',
+                cacheName: 'krishnova-api-cache',
                 networkTimeoutSeconds: 3,
                 expiration: {
                   maxEntries: 50,
@@ -101,7 +101,7 @@ export default defineConfig(() => {
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

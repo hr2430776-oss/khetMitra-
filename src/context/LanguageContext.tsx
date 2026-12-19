@@ -14,8 +14,8 @@ export interface LanguageContextType {
 export const TRANSLATIONS: Record<Language, Record<string, string>> = {
   hi: {
     // Brand & Header
-    'brand.name': 'KhetMitra',
-    'brand.tagline': 'हर किसान का साथी, हर सेवा में बचत।',
+    'brand.name': 'KrishNova',
+    'brand.tagline': 'Innovation That Grows With Farmers.',
     'brand.official': 'आधिकारिक',
     'header.customerApp': '1. किसान ऐप',
     'header.admin': '2. एडमिन पोर्टल',
@@ -35,7 +35,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
 
     // Dashboard & Membership Pass
     'dashboard.welcome': 'राम राम जी!',
-    'dashboard.digitalPassTitle': 'डिजिटल किसान मित्र सदस्यता पास',
+    'dashboard.digitalPassTitle': 'डिजिटल KrishNova सदस्यता पास',
     'dashboard.flipToView': 'पास पलटने के लिए क्लिक करें',
     'dashboard.scanAtFarm': 'खेत पर ऑपरेटर को दिखाएं',
     'dashboard.currentTier': 'वर्तमान स्तर',
@@ -122,7 +122,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     'auth.registerBtn': 'पंजीकरण पूरा करें व पास प्राप्त करें',
 
     // Admin Dashboard
-    'admin.title': 'KhetMitra Operations',
+    'admin.title': 'KrishNova Operations',
     'admin.console': 'एडमिन कंसोल',
     'admin.subtitle': 'कृषि मशीनरी प्रबंधन, किसान सदस्यता एवं स्वचालित लॉयल्टी अपग्रेड',
     'admin.tabBookings': 'बुकिंग प्रबंधन',
@@ -139,8 +139,8 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
   },
   en: {
     // Brand & Header
-    'brand.name': 'KhetMitra',
-    'brand.tagline': "Every Farmer's Partner, Savings on Every Service.",
+    'brand.name': 'KrishNova',
+    'brand.tagline': 'Innovation That Grows With Farmers.',
     'brand.official': 'Official',
     'header.customerApp': '1. Customer App',
     'header.admin': '2. Admin Portal',
@@ -160,7 +160,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
 
     // Dashboard & Membership Pass
     'dashboard.welcome': 'Welcome!',
-    'dashboard.digitalPassTitle': 'Digital KhetMitra Membership Pass',
+    'dashboard.digitalPassTitle': 'Digital KrishNova Membership Pass',
     'dashboard.flipToView': 'Click to flip membership card',
     'dashboard.scanAtFarm': 'Show QR code to field technician / operator',
     'dashboard.currentTier': 'Current Tier',
@@ -247,7 +247,7 @@ export const TRANSLATIONS: Record<Language, Record<string, string>> = {
     'auth.registerBtn': 'Complete Registration & Get Pass',
 
     // Admin Dashboard
-    'admin.title': 'KhetMitra Operations',
+    'admin.title': 'KrishNova Operations',
     'admin.console': 'Admin Console',
     'admin.subtitle': 'Agricultural fleet dispatch, farmer memberships, and automated loyalty tier upgrades.',
     'admin.tabBookings': 'Bookings Dispatch',
@@ -275,7 +275,7 @@ const LanguageContext = createContext<LanguageContextType>({
 export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<Language>(() => {
     try {
-      const stored = localStorage.getItem('khetmitra_lang');
+      const stored = localStorage.getItem('krishnova_lang');
       if (stored === 'en' || stored === 'hi') {
         return stored;
       }
@@ -288,7 +288,7 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
     try {
-      localStorage.setItem('khetmitra_lang', lang);
+      localStorage.setItem('krishnova_lang', lang);
     } catch {
       // ignore
     }

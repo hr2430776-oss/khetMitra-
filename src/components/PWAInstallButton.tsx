@@ -49,7 +49,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
       <button
         onClick={handleInstallClick}
         type="button"
-        title={language === 'hi' ? 'खेतमित्र ऐप फ़ोन में इंस्टॉल करें' : 'Install KhetMitra app on your device'}
+        title={language === 'hi' ? 'KrishNova ऐप फ़ोन में इंस्टॉल करें' : 'Install KrishNova app on your device'}
         className={`inline-flex items-center gap-1.5 font-bold transition rounded-xl cursor-pointer shadow-sm ${
           compact
             ? 'px-2.5 py-1 text-[11px] bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold'
@@ -82,8 +82,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
             </h3>
             <p className="text-xs text-center text-slate-500 font-['Mukta'] mt-1">
               {language === 'hi'
-                ? 'बिना इंटरनेट के सीधे होम स्क्रीन से खेतमित्र चलाएं:'
-                : 'Run KhetMitra directly from your home screen even offline:'}
+                ? 'बिना इंटरनेट के सीधे होम स्क्रीन से KrishNova चलाएं:'
+                : 'Run KrishNova directly from your home screen even offline:'}
             </p>
 
             <div className="mt-4 space-y-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-xs text-slate-700">

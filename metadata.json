@@ -1,6 +1,6 @@
 {
-  "name": "KhetMitra - Agri Loyalty & Services",
-  "description": "Customer loyalty, digital membership cards, and farming equipment service booking platform with automated tier upgrades.",
+  "name": "KrishNova - Agri Loyalty & Services",
+  "description": "Transforming Agriculture through Technology. Smart Machinery Rentals, Digital Farmer Marketplace, AI-Powered Farming Solutions — Building a Smarter Agricultural Future.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

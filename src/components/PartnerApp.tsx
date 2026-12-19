@@ -47,6 +47,7 @@ import {
   Radio,
   Navigation,
   LocateFixed,
+  Clock,
 } from 'lucide-react';
 
 async function resizeMachinePhoto(file: File): Promise<string> {
@@ -164,7 +165,7 @@ export const PartnerApp: React.FC<PartnerAppProps> = ({
   // Booking Operator Dispatch map
   const [selectedOperatorForBooking, setSelectedOperatorForBooking] = useState<Record<string, string>>({});
 
-  const getToken = () => localStorage.getItem('khetmitra_partner_token') || '';
+  const getToken = () => localStorage.getItem('krishnova_partner_token') || '';
   const broadcaster = useLiveLocationBroadcaster(getToken);
 
   const showToast = (type: 'success' | 'error', text: string) => {
@@ -569,7 +570,12 @@ export const PartnerApp: React.FC<PartnerAppProps> = ({
       });
 
       const rawText = await res.text();
-      let data: { success?: boolean; message?: string; machine?: PartnerMachineListing } = {};
+      let data: {
+        success?: boolean;
+        message?: string;
+        machine?: PartnerMachineListing;
+        priceResetForReview?: boolean;
+      } = {};
       try {
         data = rawText ? JSON.parse(rawText) : {};
       } catch {
@@ -600,12 +606,16 @@ export const PartnerApp: React.FC<PartnerAppProps> = ({
       showToast(
         'success',
         editingMachineId
-          ? language === 'hi'
-            ? 'मशीन विवरण व दरें अपडेट हुईं।'
-            : 'Machine details & pricing updated.'
+          ? data.priceResetForReview
+            ? language === 'hi'
+              ? 'दरें अपडेट हुईं और एडमिन मूल्य सत्यापन के लिए भेजी गईं।'
+              : 'Price updated and sent to Admin for verification before going live.'
+            : language === 'hi'
+            ? 'मशीन विवरण अपडेट हुए।'
+            : 'Machine details updated.'
           : language === 'hi'
-          ? 'मशीन सफलतापूर्वक प्रकाशित हुई!'
-          : 'Machine published successfully!'
+          ? 'मशीन प्रकाशित हुई और मूल्य सत्यापन के लिए एडमिन को भेजी गई।'
+          : 'Machine published and sent to Admin for price verification!'
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Error publishing machine';
@@ -738,8 +748,8 @@ export const PartnerApp: React.FC<PartnerAppProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-0.5 border border-emerald-500/40 flex items-center justify-center shrink-0">
               <img
-                src="/src/assets/images/khetmitra_logo_1793553393710.jpg"
-                alt="KhetMitra Logo"
+                src="/src/assets/images/krishnova_logo_1797645069839.jpg"
+                alt="KrishNova Logo"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain rounded-lg"
               />
@@ -1032,8 +1042,54 @@ export const PartnerApp: React.FC<PartnerAppProps> = ({
                           <div className="text-[11px] text-slate-400">
                             / {getBillingUnitShortLabel(m.unit, language)} · {language === 'hi' ? 'न्यूनतम' : 'min'} {m.minOrderUnits}
                           </div>
+                          {m.priceVerificationStatus === 'pending' && (
+                            <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[10px] font-bold text-amber-300">
+                              <Clock className="w-3 h-3" />
+                              <span>
+                                {language === 'hi' ? 'मूल्य सत्यापन बाकी' : 'Price Pending'}
+                              </span>
+                            </div>
+                          )}
+                          {m.priceVerificationStatus === 'rejected' && (
+                            <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-[10px] font-bold text-rose-300">
+                              <XCircle className="w-3 h-3" />
+                              <span>
+                                {language === 'hi' ? 'मूल्य अस्वीकृत' : 'Price Rejected'}
+                              </span>
+                            </div>
+                          )}
+                          {m.priceVerificationStatus === 'verified' && (
+                            <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>
+                                {language === 'hi' ? 'मूल्य सत्यापित' : 'Price Verified'}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
+
+                      {m.priceVerificationStatus === 'pending' && (
+                        <div className="px-3 py-2 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-[11px] text-amber-200 flex items-center gap-2">
+                          <Clock className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                          <span>
+                            {language === 'hi'
+                              ? 'यह मशीन और इसका मूल्य एडमिन सत्यापन के लिए भेजा गया है। स्वीकृति के बाद यह किसानों को दिखाई देगी।'
+                              : 'Sent to Admin for price verification. It will appear to farmers once approved.'}
+                          </span>
+                        </div>
+                      )}
+
+                      {m.priceVerificationStatus === 'rejected' && (
+                        <div className="px-3 py-2 rounded-2xl bg-rose-500/10 border border-rose-400/30 text-[11px] text-rose-200 flex items-center gap-2">
+                          <XCircle className="w-3.5 h-3.5 shrink-0 text-rose-300" />
+                          <span>
+                            {language === 'hi'
+                              ? `एडमिन ने यह मूल्य अस्वीकार किया${m.priceVerificationNote ? `: ${m.priceVerificationNote}` : '।' } कृपया Edit दबाकर नया मूल्य भेजें।`
+                              : `Admin rejected this price${m.priceVerificationNote ? `: ${m.priceVerificationNote}` : '.'} Edit the price to resubmit.`}
+                          </span>
+                        </div>
+                      )}
 
                       {m.description && (
                         <p className="text-xs text-slate-300 leading-relaxed">{m.description}</p>

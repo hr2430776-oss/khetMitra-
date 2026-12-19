@@ -158,8 +158,8 @@ export const BuyerAuthModal: React.FC<BuyerAuthModalProps> = ({
           </h3>
           <p className="text-xs text-slate-400">
             {language === 'hi'
-              ? 'खेतमित्र सत्यापन के बाद ही खरीदार किसान से संपर्क कर फसल खरीद सकते हैं'
-              : 'KhetMitra verification is required before buyers can view contacts and buy crops'}
+              ? 'KrishNova सत्यापन के बाद ही खरीदार किसान से संपर्क कर फसल खरीद सकते हैं'
+              : 'KrishNova verification is required before buyers can view contacts and buy crops'}
           </p>
         </div>
 
@@ -221,8 +221,8 @@ export const BuyerAuthModal: React.FC<BuyerAuthModalProps> = ({
               <span>
                 {verificationGate.status === 'pending'
                   ? language === 'hi'
-                    ? 'खेतमित्र सत्यापन लंबित है'
-                    : 'KhetMitra Verification Pending'
+                    ? 'KrishNova सत्यापन लंबित है'
+                    : 'KrishNova Verification Pending'
                   : language === 'hi'
                   ? 'खरीदार प्रोफ़ाइल अस्वीकृत'
                   : 'Buyer Profile Declined'}
@@ -445,7 +445,7 @@ export const BuyerAuthModal: React.FC<BuyerAuthModalProps> = ({
                 ? '...'
                 : language === 'hi'
                 ? 'खरीदार सत्यापन हेतु सबमिट करें'
-                : 'Submit Buyer Profile for KhetMitra Verification'}
+                : 'Submit Buyer Profile for KrishNova Verification'}
             </button>
           </form>
         )}
@@ -462,14 +462,14 @@ export const BuyerAuthModal: React.FC<BuyerAuthModalProps> = ({
             </div>
             <p className="leading-relaxed text-slate-300">
               {language === 'hi'
-                ? 'खेतमित्र एडमिन द्वारा सत्यापित होने के बाद आप लॉगिन कर किसानों के सत्यापित फसल लॉट खरीद सकेंगे।'
-                : 'Once verified by KhetMitra Admin, you can sign in to view farmer contact details and send purchase offers.'}
+                ? 'KrishNova एडमिन द्वारा सत्यापित होने के बाद आप लॉगिन कर किसानों के सत्यापित फसल लॉट खरीद सकेंगे।'
+                : 'Once verified by KrishNova Admin, you can sign in to view farmer contact details and send purchase offers.'}
             </p>
             {submittedBuyer && (
               <div className="p-3 rounded-xl neu-dark-inset font-mono text-[11px] space-y-1 text-slate-300">
                 <div>ID: {submittedBuyer.id}</div>
                 <div>Business: {submittedBuyer.businessName}</div>
-                <div className="text-amber-300">Status: Pending KhetMitra Verification</div>
+                <div className="text-amber-300">Status: Pending KrishNova Verification</div>
               </div>
             )}
             <button

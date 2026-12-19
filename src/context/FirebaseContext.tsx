@@ -48,8 +48,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     const token =
       explicitToken ||
-      localStorage.getItem('khetmitra_admin_token') ||
-      localStorage.getItem('khetmitra_partner_token') ||
+      localStorage.getItem('krishnova_admin_token') ||
+      localStorage.getItem('krishnova_partner_token') ||
       '';
     if (!token) {
       return null;
@@ -104,8 +104,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const idToken = await current.getIdToken();
       const expressToken =
         explicitToken ||
-        localStorage.getItem('khetmitra_admin_token') ||
-        localStorage.getItem('khetmitra_partner_token') ||
+        localStorage.getItem('krishnova_admin_token') ||
+        localStorage.getItem('krishnova_partner_token') ||
         '';
 
       const res = await fetch('/api/sync/restore-fleet', {

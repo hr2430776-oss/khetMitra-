@@ -196,12 +196,12 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
             <Building2 className="w-6 h-6" />
           </div>
           <h3 className="text-lg sm:text-xl font-bold tracking-tight">
-            {language === 'hi' ? 'खेतमित्र पार्टनर ऐप (मशीन मालिक)' : 'KhetMitra Partner App (Machine Owner)'}
+            {language === 'hi' ? 'KrishNova पार्टनर ऐप (मशीन मालिक)' : 'KrishNova Partner App (Machine Owner)'}
           </h3>
           <p className="text-xs text-slate-400">
             {language === 'hi'
               ? 'प्रोफ़ाइल सत्यापन के बाद ही पार्टनर ऐप में प्रवेश मिलता है'
-              : 'Sign in unlocks only after KhetMitra Admin verifies your owner profile'}
+              : 'Sign in unlocks only after KrishNova Admin verifies your owner profile'}
           </p>
         </div>
 
@@ -263,8 +263,8 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
               <span>
                 {verificationGate.status === 'pending'
                   ? language === 'hi'
-                    ? 'खेतमित्र सत्यापन लंबित है'
-                    : 'KhetMitra Verification Pending'
+                    ? 'KrishNova सत्यापन लंबित है'
+                    : 'KrishNova Verification Pending'
                   : language === 'hi'
                   ? 'प्रोफ़ाइल अस्वीकृत'
                   : 'Owner Profile Declined'}
@@ -581,7 +581,7 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
                   : 'Submitting Profile...'
                 : language === 'hi'
                 ? 'सत्यापन हेतु मालिक प्रोफ़ाइल भेजें'
-                : 'Submit Owner Profile for KhetMitra Verification'}
+                : 'Submit Owner Profile for KrishNova Verification'}
             </button>
           </form>
         )}
@@ -598,15 +598,15 @@ export const PartnerAuthModal: React.FC<PartnerAuthModalProps> = ({
             </div>
             <p className="leading-relaxed text-slate-300">
               {language === 'hi'
-                ? 'खेतमित्र एडमिन द्वारा आपकी मालिक प्रोफ़ाइल सत्यापित होते ही आप अपने ईमेल व पासवर्ड से पार्टनर ऐप में लॉगिन कर सकेंगे।'
-                : 'Once KhetMitra Admin approves and verifies your owner profile, you can sign in to the Partner App using your email and password.'}
+                ? 'KrishNova एडमिन द्वारा आपकी मालिक प्रोफ़ाइल सत्यापित होते ही आप अपने ईमेल व पासवर्ड से पार्टनर ऐप में लॉगिन कर सकेंगे।'
+                : 'Once KrishNova Admin approves and verifies your owner profile, you can sign in to the Partner App using your email and password.'}
             </p>
             {submittedPartner && (
               <div className="p-3 rounded-xl neu-dark-inset font-mono text-[11px] space-y-1 text-slate-300">
                 <div>ID: {submittedPartner.id}</div>
                 <div>Business: {submittedPartner.businessName}</div>
                 <div>Email: {submittedPartner.email}</div>
-                <div className="text-amber-300">Status: Pending KhetMitra Verification</div>
+                <div className="text-amber-300">Status: Pending KrishNova Verification</div>
               </div>
             )}
             <button

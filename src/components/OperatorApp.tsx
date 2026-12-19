@@ -61,7 +61,7 @@ export const OperatorApp: React.FC<OperatorAppProps> = ({
   const onOperatorUpdateRef = useRef(onOperatorUpdate);
   onOperatorUpdateRef.current = onOperatorUpdate;
 
-  const getToken = () => localStorage.getItem('khetmitra_operator_token') || '';
+  const getToken = () => localStorage.getItem('krishnova_operator_token') || '';
   const broadcaster = useLiveLocationBroadcaster(getToken);
 
   const showToast = (type: 'success' | 'error', text: string) => {
@@ -217,8 +217,8 @@ export const OperatorApp: React.FC<OperatorAppProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-0.5 border border-sky-400/50 flex items-center justify-center shrink-0">
               <img
-                src="/src/assets/images/khetmitra_logo_1793553393710.jpg"
-                alt="KhetMitra Logo"
+                src="/src/assets/images/krishnova_logo_1797645069839.jpg"
+                alt="KrishNova Logo"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain rounded-lg"
               />

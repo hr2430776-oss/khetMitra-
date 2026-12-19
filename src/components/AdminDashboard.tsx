@@ -13,6 +13,7 @@ import {
   CropBuyer,
   CropPurchaseInquiry,
   BookingTrackingPhase,
+  SupportContact,
 } from '../types.ts';
 import { DigitalMembershipCard } from './DigitalMembershipCard.tsx';
 import { ServicesCatalogView } from './ServicesCatalogView.tsx';
@@ -59,6 +60,8 @@ import {
   Radio,
   LocateFixed,
   ShieldOff,
+  Trash2,
+  Headset,
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -93,6 +96,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [partners, setPartners] = useState<PartnerOwner[]>([]);
   const [allPartnerMachines, setAllPartnerMachines] = useState<PartnerMachineListing[]>([]);
   const [partnerNoteMap, setPartnerNoteMap] = useState<Record<string, string>>({});
+  const [machinePriceNoteMap, setMachinePriceNoteMap] = useState<Record<string, string>>({});
+  const [machineApprovedRateMap, setMachineApprovedRateMap] = useState<Record<string, string>>({});
+  const [verifyingMachineId, setVerifyingMachineId] = useState<string | null>(null);
   const [fairPriceCrops, setFairPriceCrops] = useState<CropListing[]>([]);
   const [fairPriceBuyers, setFairPriceBuyers] = useState<CropBuyer[]>([]);
   const [fairPriceInquiries, setFairPriceInquiries] = useState<CropPurchaseInquiry[]>([]);
@@ -103,6 +109,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     Array<{ mobile: string; otp: string; expiresAt: number }>
   >([]);
   const [smsConfigured, setSmsConfigured] = useState<boolean>(false);
+  const [smsProvider, setSmsProvider] = useState<'fast2sms' | 'twilio' | 'none'>('none');
+  const [lastSmsError, setLastSmsError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Search & Filter
@@ -124,7 +132,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const trackedBooking = bookings.find((b) => b.id === trackingBookingId) || null;
   const adminBroadcaster = useLiveLocationBroadcaster(
-    () => localStorage.getItem('khetmitra_admin_token') || ''
+    () => localStorage.getItem('krishnova_admin_token') || ''
   );
 
   // Field Scanner
@@ -151,6 +159,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newGiftMinTier, setNewGiftMinTier] = useState<MembershipTier>('Silver');
   const [newGiftCode, setNewGiftCode] = useState('KM-GIFT');
   const [newGiftWorth, setNewGiftWorth] = useState(1500);
+  const [confirmRemoveGiftId, setConfirmRemoveGiftId] = useState<string | null>(null);
+  const [removingGiftId, setRemovingGiftId] = useState<string | null>(null);
 
   // Seasonal & Promo Coupon states
   const [isAddCouponOpen, setIsAddCouponOpen] = useState(false);
@@ -165,12 +175,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [newCouponSeasonLabel, setNewCouponSeasonLabel] = useState('Rabi Season');
 
   // Admin Change Password states
+  const [adminEmail, setAdminEmail] = useState('');
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [currentAdminPassword, setCurrentAdminPassword] = useState('');
   const [newAdminPassword, setNewAdminPassword] = useState('');
   const [confirmAdminPassword, setConfirmAdminPassword] = useState('');
   const [passwordChangeLoading, setPasswordChangeLoading] = useState(false);
   const [passwordChangeMsg, setPasswordChangeMsg] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  // Customer Care Contact states
+  const [isSupportModalOpen, setIsSupportModalOpen] = useState(false);
+  const [supportName, setSupportName] = useState('');
+  const [supportNameHindi, setSupportNameHindi] = useState('');
+  const [supportMobile, setSupportMobile] = useState('');
+  const [supportWhatsapp, setSupportWhatsapp] = useState('');
+  const [supportEmail, setSupportEmail] = useState('');
+  const [supportSaving, setSupportSaving] = useState(false);
+  const [supportSaveMsg, setSupportSaveMsg] = useState<{
     type: 'success' | 'error';
     text: string;
   } | null>(null);
@@ -205,9 +229,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
     setPasswordChangeLoading(true);
     try {
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch('/api/admin/change-password', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+        },
         body: JSON.stringify({
           currentPassword: currentAdminPassword,
           newPassword: newAdminPassword.trim(),
@@ -241,34 +269,112 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const openSupportContactModal = async () => {
+    setSupportSaveMsg(null);
+    setIsSupportModalOpen(true);
+    try {
+      const res = await fetch('/api/support-contact');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.supportContact) {
+          const sc = data.supportContact as SupportContact;
+          setSupportName(sc.name || '');
+          setSupportNameHindi(sc.nameHindi || '');
+          setSupportMobile(sc.mobile || '');
+          setSupportWhatsapp(sc.whatsappNumber || '');
+          setSupportEmail(sc.email || '');
+        }
+      }
+    } catch {
+      // Keep current field values if fetch fails
+    }
+  };
+
+  const handleSaveSupportContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSupportSaveMsg(null);
+    setSupportSaving(true);
+    try {
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
+      const res = await fetch('/api/admin/support-contact', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+        },
+        body: JSON.stringify({
+          name: supportName.trim(),
+          nameHindi: supportNameHindi.trim() || supportName.trim(),
+          mobile: supportMobile.trim(),
+          whatsappNumber: supportWhatsapp.trim(),
+          email: supportEmail.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to update customer care details');
+      }
+      window.dispatchEvent(
+        new CustomEvent('krishnova-support-contact-updated', { detail: data.supportContact })
+      );
+      setSupportSaveMsg({
+        type: 'success',
+        text:
+          language === 'hi'
+            ? 'कस्टमर केयर विवरण सफलतापूर्वक अपडेट हुए।'
+            : 'Customer care details updated successfully.',
+      });
+      showToast(
+        'success',
+        language === 'hi' ? 'कस्टमर केयर विवरण सहेजे गए।' : 'Customer care details saved.'
+      );
+      setTimeout(() => {
+        setIsSupportModalOpen(false);
+        setSupportSaveMsg(null);
+      }, 1200);
+    } catch (err) {
+      setSupportSaveMsg({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error updating customer care details',
+      });
+    } finally {
+      setSupportSaving(false);
+    }
+  };
+
   const fetchAdminData = async () => {
     try {
-      const adminToken = localStorage.getItem('khetmitra_admin_token') || '';
-      const [statsRes, custRes, bookRes, giftsRes, couponsRes, otpRes, partnersRes, fairPriceRes] =
-        await Promise.all([
-          fetch('/api/stats'),
-          fetch('/api/customers'),
-          fetch('/api/bookings'),
-          fetch('/api/gifts'),
-          fetch('/api/coupons?includeInactive=true', {
-            headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : {},
-          }),
-          adminToken
-            ? fetch('/api/admin/pending-otps', {
-                headers: { Authorization: `Bearer ${adminToken}` },
-              })
-            : Promise.resolve(null),
-          adminToken
-            ? fetch('/api/admin/partners', {
-                headers: { Authorization: `Bearer ${adminToken}` },
-              })
-            : Promise.resolve(null),
-          adminToken
-            ? fetch('/api/admin/fairprice', {
-                headers: { Authorization: `Bearer ${adminToken}` },
-              })
-            : Promise.resolve(null),
-        ]);
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
+      const authHeaders: HeadersInit = adminToken ? { Authorization: `Bearer ${adminToken}` } : {};
+      const [
+        statsRes,
+        custRes,
+        bookRes,
+        giftsRes,
+        couponsRes,
+        otpRes,
+        partnersRes,
+        fairPriceRes,
+        accountRes,
+      ] = await Promise.all([
+        fetch('/api/stats', { headers: authHeaders }),
+        fetch('/api/customers', { headers: authHeaders }),
+        fetch('/api/bookings', { headers: authHeaders }),
+        fetch('/api/gifts', { headers: authHeaders }),
+        fetch('/api/coupons?includeInactive=true', { headers: authHeaders }),
+        adminToken
+          ? fetch('/api/admin/pending-otps', { headers: authHeaders })
+          : Promise.resolve(null),
+        adminToken
+          ? fetch('/api/admin/partners', { headers: authHeaders })
+          : Promise.resolve(null),
+        adminToken
+          ? fetch('/api/admin/fairprice', { headers: authHeaders })
+          : Promise.resolve(null),
+        adminToken
+          ? fetch('/api/admin/account', { headers: authHeaders })
+          : Promise.resolve(null),
+      ]);
 
       const statsData = await statsRes.json();
       const custData = await custRes.json();
@@ -286,6 +392,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         const otpData = await otpRes.json();
         if (otpData.success) {
           setSmsConfigured(Boolean(otpData.smsConfigured));
+          setSmsProvider(otpData.smsProvider || 'none');
+          setLastSmsError(
+            otpData.lastSmsDiagnostic && !otpData.lastSmsDiagnostic.ok
+              ? otpData.lastSmsDiagnostic.error || null
+              : null
+          );
           setPendingOtps(otpData.pendingOtps || []);
         }
       }
@@ -306,6 +418,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           setFairPriceInquiries(fpData.inquiries || []);
         }
       }
+
+      if (accountRes && accountRes.ok) {
+        const accData = await accountRes.json();
+        if (accData.success && accData.admin?.email) {
+          setAdminEmail(accData.admin.email);
+        }
+      }
     } catch (err) {
       console.error('Failed to load admin data:', err);
     }
@@ -316,7 +435,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     status: 'verified' | 'rejected' | 'pending'
   ) => {
     try {
-      const adminToken = localStorage.getItem('khetmitra_admin_token') || '';
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch(`/api/admin/partners/${partnerId}/verify`, {
         method: 'PUT',
         headers: {
@@ -347,12 +466,55 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const handleVerifyMachinePrice = async (
+    machineId: string,
+    status: 'verified' | 'rejected' | 'pending'
+  ) => {
+    setVerifyingMachineId(machineId);
+    try {
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
+      const rawApproved = machineApprovedRateMap[machineId]?.trim();
+      const res = await fetch(`/api/admin/partner-machines/${encodeURIComponent(machineId)}/verify-price`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+        },
+        body: JSON.stringify({
+          status,
+          note: machinePriceNoteMap[machineId]?.trim() || undefined,
+          ...(rawApproved ? { approvedRate: Number(rawApproved) } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Price verification update failed');
+      }
+      await fetchAdminData();
+      onRefreshData();
+      showToast(
+        'success',
+        status === 'verified'
+          ? language === 'hi'
+            ? 'मशीन मूल्य सत्यापित हुआ — अब यह किसानों को दिखेगी।'
+            : 'Machine price verified and approved for farmers!'
+          : language === 'hi'
+          ? 'मशीन मूल्य अस्वीकार किया गया।'
+          : `Machine price marked as ${status}.`
+      );
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Failed to verify machine price');
+    } finally {
+      setVerifyingMachineId(null);
+    }
+  };
+
   const handleVerifyCrop = async (
     cropId: string,
     status: 'verified' | 'rejected' | 'pending'
   ) => {
     try {
-      const adminToken = localStorage.getItem('khetmitra_admin_token') || '';
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch(`/api/admin/fairprice/crops/${cropId}/verify`, {
         method: 'PUT',
         headers: {
@@ -387,7 +549,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     status: 'verified' | 'rejected' | 'pending'
   ) => {
     try {
-      const adminToken = localStorage.getItem('khetmitra_admin_token') || '';
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch(`/api/admin/fairprice/buyers/${buyerId}/verify`, {
         method: 'PUT',
         headers: {
@@ -426,7 +588,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!code) return;
     setScannerError(null);
     try {
-      const res = await fetch(`/api/customers/lookup/${encodeURIComponent(code)}`);
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
+      const res = await fetch(`/api/customers/lookup/${encodeURIComponent(code)}`, {
+        headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : {},
+      });
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.message || 'Customer pass not found');
@@ -444,9 +609,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     setVerifyingProcess(true);
     try {
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch(`/api/bookings/${verifyingBooking.id}/verify`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+        },
         body: JSON.stringify({
           verifiedBy: verifiedBy.trim() || 'Admin Inspector',
           actualWorkUnits: actualUnits,
@@ -486,9 +655,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!assigningOperatorBooking) return;
 
     try {
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch(`/api/bookings/${assigningOperatorBooking.id}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+        },
         body: JSON.stringify({
           status: 'Confirmed',
           assignedOperator: {
@@ -519,9 +692,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleQuickStatusChange = async (bookingId: string, newStatus: Booking['status']) => {
     try {
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch(`/api/bookings/${bookingId}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+        },
         body: JSON.stringify({ status: newStatus }),
       });
       if (res.ok) {
@@ -538,9 +715,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!editingTier) return;
 
     try {
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch(`/api/tiers/${editingTier.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+        },
         body: JSON.stringify(editingTier),
       });
       const data = await res.json();
@@ -563,9 +744,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleCreateGift = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch('/api/gifts', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+        },
         body: JSON.stringify({
           title: newGiftTitle,
           titleHindi: newGiftHindi || newGiftTitle,
@@ -594,10 +779,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
+  const handleDeleteGift = async (giftId: string) => {
+    setRemovingGiftId(giftId);
+    try {
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
+      const res = await fetch(`/api/gifts/${encodeURIComponent(giftId)}`, {
+        method: 'DELETE',
+        headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : {},
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Failed to remove reward');
+      }
+      setConfirmRemoveGiftId(null);
+      await fetchAdminData();
+      onRefreshData();
+      showToast(
+        'success',
+        language === 'hi' ? 'पुरस्कार सफलतापूर्वक हटाया गया।' : 'Reward removed from catalog.'
+      );
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Failed to remove reward');
+    } finally {
+      setRemovingGiftId(null);
+    }
+  };
+
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const adminToken = localStorage.getItem('khetmitra_admin_token') || '';
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch('/api/coupons', {
         method: 'POST',
         headers: {
@@ -635,7 +846,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleToggleCoupon = async (couponId: string) => {
     try {
-      const adminToken = localStorage.getItem('khetmitra_admin_token') || '';
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch(`/api/coupons/${couponId}/toggle`, {
         method: 'PUT',
         headers: { Authorization: `Bearer ${adminToken}` },
@@ -651,9 +862,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleManualTierOverride = async (customerId: string, newTier: MembershipTier) => {
     try {
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch(`/api/customers/${customerId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(adminToken ? { Authorization: `Bearer ${adminToken}` } : {}),
+        },
         body: JSON.stringify({ tier: newTier }),
       });
       const data = await res.json();
@@ -679,7 +894,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   ) => {
     setTogglingCardAccessId(customerId);
     try {
-      const adminToken = localStorage.getItem('khetmitra_admin_token') || '';
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch(`/api/admin/customers/${customerId}/card-access`, {
         method: 'PUT',
         headers: {
@@ -751,8 +966,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-0.5 border border-amber-500/40 flex items-center justify-center shrink-0">
               <img
-                src="/src/assets/images/khetmitra_logo_1793553393710.jpg"
-                alt="KhetMitra Logo"
+                src="/src/assets/images/krishnova_logo_1797645069839.jpg"
+                alt="KrishNova Logo"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain rounded-lg"
               />
@@ -760,7 +975,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="font-extrabold text-sm sm:text-lg text-white leading-none truncate">
-                  Khet<span className="text-emerald-400">Mitra</span>
+                  Krish<span className="text-emerald-400">Nova</span>
                 </h1>
                 <span className="text-[10px] font-mono uppercase bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-400/30 font-bold shrink-0">
                   Admin
@@ -818,6 +1033,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
             <button
               type="button"
+              onClick={openSupportContactModal}
+              className="min-h-[38px] px-2.5 sm:px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              title={language === 'hi' ? 'कस्टमर केयर विवरण' : 'Customer Care Details'}
+            >
+              <Headset className="w-4 h-4" />
+              <span className="hidden xl:inline">
+                {language === 'hi' ? 'सहायता' : 'Care'}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 setPasswordChangeMsg(null);
                 setIsChangePasswordOpen(true);
@@ -857,8 +1084,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             {
               id: 'partners' as const,
               icon: Building2,
-              labelHi: `पार्टनर सत्यापन (${partners.filter((p) => p.verificationStatus === 'pending').length})`,
-              labelEn: `Partners (${partners.filter((p) => p.verificationStatus === 'pending').length} Pending)`,
+              labelHi: `पार्टनर सत्यापन (${
+                partners.filter((p) => p.verificationStatus === 'pending').length +
+                allPartnerMachines.filter((m) => m.priceVerificationStatus === 'pending').length
+              })`,
+              labelEn: `Partners (${
+                partners.filter((p) => p.verificationStatus === 'pending').length +
+                allPartnerMachines.filter((m) => m.priceVerificationStatus === 'pending').length
+              } Pending)`,
             },
             {
               id: 'fairprice' as const,
@@ -1191,7 +1424,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </h3>
                 <p className="text-xs text-slate-400">
                   {language === 'hi'
-                    ? 'खेतमित्र द्वारा सत्यापन मिलने के बाद ही मशीन मालिक पार्टनर ऐप में लॉगिन कर सकेंगे।'
+                    ? 'KrishNova द्वारा सत्यापन मिलने के बाद ही मशीन मालिक पार्टनर ऐप में लॉगिन कर सकेंगे।'
                     : 'Machine owners can sign into the Partner App only after you verify and approve their profile here.'}
                 </p>
               </div>
@@ -1204,6 +1437,113 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <span>{language === 'hi' ? 'रिफ्रेश' : 'Refresh'}</span>
               </button>
             </div>
+
+            {/* Pending Machine Price Verification Queue */}
+            {(() => {
+              const pendingPriceMachines = allPartnerMachines.filter(
+                (m) => m.priceVerificationStatus === 'pending'
+              );
+              if (pendingPriceMachines.length === 0) return null;
+              return (
+                <div className="neu-dark rounded-3xl p-4 sm:p-5 border border-amber-500/40 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm sm:text-base font-extrabold text-amber-300 flex items-center gap-2">
+                        <Clock className="w-4 h-4 shrink-0" />
+                        <span>
+                          {language === 'hi'
+                            ? `मशीन मूल्य सत्यापन बाकी (${pendingPriceMachines.length})`
+                            : `Machine Price Verification Queue (${pendingPriceMachines.length})`}
+                        </span>
+                      </h4>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {language === 'hi'
+                          ? 'पार्टनर द्वारा प्रकाशित/संशोधित नई दरें जांचें, चाहें तो संशोधित करें और स्वीकार या अस्वीकार करें।'
+                          : 'Review newly published or updated machine prices before they appear to farmers.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="space-y-2.5">
+                    {pendingPriceMachines.map((m) => (
+                      <div
+                        key={m.id}
+                        className="p-3 rounded-2xl neu-dark-inset flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <MachineryVisual
+                            serviceId={m.serviceCategory}
+                            title={m.machineTitle}
+                            imageUrl={m.photoDataUrl}
+                            alt={m.machineTitle}
+                            className="w-16 h-12 rounded-xl shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-extrabold text-white truncate">
+                              {m.machineTitle}
+                            </div>
+                            <div className="text-[11px] text-slate-400 truncate">
+                              {m.partnerName} · {m.serviceCategory}
+                              {m.regNumber ? ` · ${m.regNumber}` : ''}
+                            </div>
+                            <div className="text-xs font-black text-amber-400 tabular-nums">
+                              {language === 'hi' ? 'प्रस्तावित दर:' : 'Submitted:'} ₹
+                              {m.baseRatePerUnit.toLocaleString('en-IN')}/{m.unit}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                          <input
+                            type="number"
+                            min={1}
+                            value={machineApprovedRateMap[m.id] ?? ''}
+                            onChange={(e) =>
+                              setMachineApprovedRateMap((prev) => ({
+                                ...prev,
+                                [m.id]: e.target.value,
+                              }))
+                            }
+                            placeholder={`₹ ${m.baseRatePerUnit}`}
+                            className="sm:w-28 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white tabular-nums"
+                            title={language === 'hi' ? 'वैकल्पिक: संशोधित स्वीकृत दर' : 'Optional: adjust approved rate'}
+                          />
+                          <input
+                            type="text"
+                            value={machinePriceNoteMap[m.id] ?? ''}
+                            onChange={(e) =>
+                              setMachinePriceNoteMap((prev) => ({
+                                ...prev,
+                                [m.id]: e.target.value,
+                              }))
+                            }
+                            placeholder={language === 'hi' ? 'टिप्पणी (वैकल्पिक)' : 'Note (optional)'}
+                            className="sm:w-44 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            disabled={verifyingMachineId === m.id}
+                            onClick={() => handleVerifyMachinePrice(m.id, 'verified')}
+                            className="min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-black text-xs flex items-center justify-center gap-1 cursor-pointer shrink-0"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{language === 'hi' ? 'स्वीकृत करें' : 'Approve Price'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={verifyingMachineId === m.id}
+                            onClick={() => handleVerifyMachinePrice(m.id, 'rejected')}
+                            className="min-h-[38px] px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 disabled:opacity-60 text-rose-300 border border-rose-500/30 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer shrink-0"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>{language === 'hi' ? 'अस्वीकार' : 'Reject'}</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {partners.length === 0 ? (
               <div className="neu-dark rounded-3xl p-12 text-center text-slate-400">
@@ -1301,27 +1641,68 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           {partnerMachines.map((m) => (
                             <div
                               key={m.id}
-                              className="p-2.5 rounded-2xl neu-dark-inset flex items-center gap-3"
+                              className="p-2.5 rounded-2xl neu-dark-inset space-y-2"
                             >
-                              <MachineryVisual
-                                serviceId={m.serviceCategory}
-                                title={m.machineTitle}
-                                imageUrl={m.photoDataUrl}
-                                alt={m.machineTitle}
-                                className="w-16 h-12 rounded-xl shrink-0"
-                              />
-                              <div className="min-w-0 flex-1">
-                                <div className="text-xs font-bold text-white truncate">
-                                  {m.machineTitle}
-                                </div>
-                                <div className="text-[11px] text-slate-400 truncate">
-                                  {m.regNumber ? `${m.regNumber} · ` : ''}
-                                  {m.serviceCategory}
-                                </div>
-                                <div className="text-xs font-black text-amber-400 tabular-nums">
-                                  ₹{m.baseRatePerUnit.toLocaleString('en-IN')}/{m.unit}
+                              <div className="flex items-center gap-3">
+                                <MachineryVisual
+                                  serviceId={m.serviceCategory}
+                                  title={m.machineTitle}
+                                  imageUrl={m.photoDataUrl}
+                                  alt={m.machineTitle}
+                                  className="w-16 h-12 rounded-xl shrink-0"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs font-bold text-white truncate">
+                                    {m.machineTitle}
+                                  </div>
+                                  <div className="text-[11px] text-slate-400 truncate">
+                                    {m.regNumber ? `${m.regNumber} · ` : ''}
+                                    {m.serviceCategory}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="text-xs font-black text-amber-400 tabular-nums">
+                                      ₹{m.baseRatePerUnit.toLocaleString('en-IN')}/{m.unit}
+                                    </span>
+                                    {m.priceVerificationStatus === 'pending' && (
+                                      <span className="text-[10px] font-bold text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded-md">
+                                        {language === 'hi' ? 'बाकी' : 'Pending'}
+                                      </span>
+                                    )}
+                                    {m.priceVerificationStatus === 'rejected' && (
+                                      <span className="text-[10px] font-bold text-rose-300 bg-rose-500/20 px-1.5 py-0.5 rounded-md">
+                                        {language === 'hi' ? 'अस्वीकृत' : 'Rejected'}
+                                      </span>
+                                    )}
+                                    {m.priceVerificationStatus === 'verified' && (
+                                      <span className="text-[10px] font-bold text-emerald-300 bg-emerald-500/15 px-1.5 py-0.5 rounded-md">
+                                        {language === 'hi' ? 'सत्यापित' : 'Verified'}
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
+                              {m.priceVerificationStatus !== 'verified' && (
+                                <div className="flex items-center gap-1.5 pt-1 border-t border-slate-800/70">
+                                  <button
+                                    type="button"
+                                    disabled={verifyingMachineId === m.id}
+                                    onClick={() => handleVerifyMachinePrice(m.id, 'verified')}
+                                    className="flex-1 min-h-[30px] px-2 py-1 rounded-lg bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 font-bold text-[10px] cursor-pointer"
+                                  >
+                                    {language === 'hi' ? 'दर स्वीकृत करें' : 'Approve Price'}
+                                  </button>
+                                  {m.priceVerificationStatus !== 'rejected' && (
+                                    <button
+                                      type="button"
+                                      disabled={verifyingMachineId === m.id}
+                                      onClick={() => handleVerifyMachinePrice(m.id, 'rejected')}
+                                      className="flex-1 min-h-[30px] px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 font-bold text-[10px] cursor-pointer"
+                                    >
+                                      {language === 'hi' ? 'अस्वीकार' : 'Reject'}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -1918,7 +2299,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   ) : (
                     <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase">
                       <CheckCircle className="w-4 h-4" />
-                      <span>{language === 'hi' ? 'मान्य सदस्यता पास' : 'Valid KhetMitra Pass'}</span>
+                      <span>{language === 'hi' ? 'मान्य सदस्यता पास' : 'Valid KrishNova Pass'}</span>
                     </div>
                   )}
                   <div className="flex items-center gap-2">
@@ -2037,26 +2418,77 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {gifts.map((gift) => (
-                <div key={gift.id} className="neu-dark rounded-3xl p-5 space-y-2.5">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-slate-400">
-                        {gift.category} • {gift.minTier}+
-                      </span>
-                      <h4 className="font-bold text-sm text-white mt-0.5">
-                        {language === 'hi' ? gift.titleHindi || gift.title : gift.title}
-                      </h4>
-                    </div>
-                    <span className="text-xs font-bold text-emerald-400 tabular-nums">
-                      ₹{gift.worth.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-300">
-                    {language === 'hi' ? gift.descriptionHindi || gift.description : gift.description}
-                  </p>
+              {gifts.length === 0 ? (
+                <div className="md:col-span-2 neu-dark rounded-3xl p-6 text-center text-xs text-slate-400">
+                  {language === 'hi'
+                    ? 'कैटलॉग में कोई पुरस्कार नहीं है। नया उपहार जोड़ने के लिए ऊपर बटन दबाएँ।'
+                    : 'No rewards in the catalog. Click "New Reward" above to add one.'}
                 </div>
-              ))}
+              ) : (
+                gifts.map((gift) => (
+                  <div key={gift.id} className="neu-dark rounded-3xl p-5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[10px] uppercase font-bold text-slate-400">
+                          {gift.category} • {gift.minTier}+
+                        </span>
+                        <h4 className="font-bold text-sm text-white mt-0.5">
+                          {language === 'hi' ? gift.titleHindi || gift.title : gift.title}
+                        </h4>
+                      </div>
+                      <span className="text-xs font-bold text-emerald-400 tabular-nums shrink-0">
+                        ₹{gift.worth.toLocaleString('en-IN')}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-300">
+                      {language === 'hi' ? gift.descriptionHindi || gift.description : gift.description}
+                    </p>
+                    <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-mono text-slate-400 truncate">
+                        {gift.couponCode}
+                      </span>
+                      {confirmRemoveGiftId === gift.id ? (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={removingGiftId === gift.id}
+                            onClick={() => handleDeleteGift(gift.id)}
+                            className="min-h-[32px] px-3 py-1 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>
+                              {removingGiftId === gift.id
+                                ? language === 'hi'
+                                  ? 'हट रहा है...'
+                                  : 'Removing...'
+                                : language === 'hi'
+                                ? 'पुष्टि करें'
+                                : 'Confirm'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={removingGiftId === gift.id}
+                            onClick={() => setConfirmRemoveGiftId(null)}
+                            className="min-h-[32px] px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold cursor-pointer"
+                          >
+                            {language === 'hi' ? 'रद्द करें' : 'Cancel'}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmRemoveGiftId(gift.id)}
+                          className="min-h-[32px] px-3 py-1 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{language === 'hi' ? 'हटाएँ' : 'Remove'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
 
             {/* Seasonal & Promo Coupon Codes Manager */}
@@ -2160,11 +2592,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <p className="text-xs text-slate-400">
                       {smsConfigured
                         ? language === 'hi'
-                          ? 'SMS गेटवे सक्रिय है — कोड सीधे किसान के फोन पर जा रहे हैं'
-                          : 'Live SMS Gateway active — OTPs dispatch directly via SMS'
+                          ? `SMS गेटवे (${smsProvider.toUpperCase()}) सक्रिय है — कोड सीधे किसान के फोन पर जा रहे हैं`
+                          : `Live SMS Gateway (${smsProvider.toUpperCase()}) configured — OTPs dispatch directly via SMS`
                         : language === 'hi'
-                        ? 'लॉगिन स्क्रीन पर OTP नहीं दिखता। SMS API जोड़ने तक सक्रिय अनुरोध यहाँ दिखेंगे।'
-                        : 'OTPs are never shown on the farmer login screen. Until an SMS API key is added, active OTP requests appear here for Admin dispatch.'}
+                        ? 'SMS API कुंजी अभी नहीं लगी है। FAST2SMS_API_KEY या Twilio जोड़ें। तब तक सक्रिय OTP अनुरोध यहाँ दिखेंगे।'
+                        : 'No SMS API key detected on the server yet. Add FAST2SMS_API_KEY or Twilio secrets. Until then, active OTP requests appear here for Admin dispatch.'}
                     </p>
                   </div>
                 </div>
@@ -2177,6 +2609,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <span>{language === 'hi' ? 'रिफ्रेश' : 'Refresh'}</span>
                 </button>
               </div>
+
+              {smsConfigured && lastSmsError && (
+                <div className="p-3 rounded-2xl bg-rose-500/15 border border-rose-500/35 text-xs text-rose-200">
+                  <span className="font-bold">
+                    {language === 'hi' ? 'अंतिम SMS त्रुटि:' : 'Last SMS delivery error:'}
+                  </span>{' '}
+                  {lastSmsError}
+                </div>
+              )}
 
               {pendingOtps.length === 0 ? (
                 <div className="neu-dark-inset p-4 rounded-2xl text-xs text-slate-400 text-center">
@@ -2213,7 +2654,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <Cloud className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">KhetMitra Launch Checklist</h3>
+                  <h3 className="text-lg font-bold text-white">KrishNova Launch Checklist</h3>
                   <p className="text-xs text-slate-400">
                     Ready for desktop, Android & iPhone PWA launch
                   </p>
@@ -2829,6 +3270,138 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
+      {/* MODAL: EDIT CUSTOMER CARE DETAILS */}
+      {isSupportModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in">
+          <div className="relative w-full max-w-md glass-dark border border-emerald-500/40 rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl space-y-4 text-white animate-slide-up-sheet pb-safe max-h-[92dvh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setIsSupportModalOpen(false)}
+              className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-white rounded-full bg-slate-800 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 pr-10">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                <Headset className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold">
+                  {language === 'hi' ? 'कस्टमर केयर विवरण' : 'Customer Care Details'}
+                </h3>
+                <p className="text-xs text-slate-400">
+                  {language === 'hi'
+                    ? 'यह जानकारी सभी उपयोगकर्ताओं को सहायता बटन में दिखाई देगी'
+                    : 'Shown across the app in the Support widget'}
+                </p>
+              </div>
+            </div>
+
+            {supportSaveMsg && (
+              <div
+                className={`p-3 rounded-2xl text-xs border flex items-center gap-2 ${
+                  supportSaveMsg.type === 'success'
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-red-500/15 border-red-500/40 text-red-300'
+                }`}
+              >
+                {supportSaveMsg.type === 'success' && <CheckCircle2 className="w-4 h-4 shrink-0" />}
+                <span>{supportSaveMsg.text}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveSupportContact} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-slate-400 block mb-1">
+                    {language === 'hi' ? 'नाम (अंग्रेज़ी)' : 'Contact Name'}
+                  </label>
+                  <input
+                    required
+                    type="text"
+                    value={supportName}
+                    onChange={(e) => setSupportName(e.target.value)}
+                    placeholder="Support name"
+                    className="w-full min-h-[44px] neu-dark-inset rounded-2xl px-3 text-white text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">
+                    {language === 'hi' ? 'नाम (हिंदी)' : 'Name (Hindi)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={supportNameHindi}
+                    onChange={(e) => setSupportNameHindi(e.target.value)}
+                    placeholder="हिंदी नाम"
+                    className="w-full min-h-[44px] neu-dark-inset rounded-2xl px-3 text-white text-sm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-slate-400 block mb-1">
+                    {language === 'hi' ? 'मोबाइल नंबर' : 'Mobile Number'}
+                  </label>
+                  <input
+                    required
+                    type="tel"
+                    inputMode="numeric"
+                    value={supportMobile}
+                    onChange={(e) => setSupportMobile(e.target.value)}
+                    placeholder="10-digit mobile"
+                    className="w-full min-h-[44px] neu-dark-inset rounded-2xl px-3 text-white text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-400 block mb-1">
+                    {language === 'hi' ? 'WhatsApp (कंट्री कोड सहित)' : 'WhatsApp (with code)'}
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    value={supportWhatsapp}
+                    onChange={(e) => setSupportWhatsapp(e.target.value)}
+                    placeholder="91XXXXXXXXXX"
+                    className="w-full min-h-[44px] neu-dark-inset rounded-2xl px-3 text-white text-sm tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-slate-400 block mb-1">
+                  {language === 'hi' ? 'ईमेल पता' : 'Email Address'}
+                </label>
+                <input
+                  required
+                  type="email"
+                  value={supportEmail}
+                  onChange={(e) => setSupportEmail(e.target.value)}
+                  placeholder="support@example.com"
+                  className="w-full min-h-[44px] neu-dark-inset rounded-2xl px-3 text-white text-sm"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={supportSaving}
+                className="w-full min-h-[48px] py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white font-bold text-sm cursor-pointer"
+              >
+                {supportSaving
+                  ? language === 'hi'
+                    ? 'सहेजा जा रहा है...'
+                    : 'Saving...'
+                  : language === 'hi'
+                  ? 'कस्टमर केयर विवरण सहेजें'
+                  : 'Save Customer Care Details'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* MODAL: CHANGE ADMIN PASSWORD */}
       {isChangePasswordOpen && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in">
@@ -2849,7 +3422,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <h3 className="text-lg font-bold">
                   {language === 'hi' ? 'एडमिन पासवर्ड बदलें' : 'Change Admin Password'}
                 </h3>
-                <p className="text-xs text-slate-400 font-mono">hr2430776@gmail.com</p>
+                <p className="text-xs text-slate-400 font-mono">
+                  {adminEmail || 'Admin Account'}
+                </p>
               </div>
             </div>
 

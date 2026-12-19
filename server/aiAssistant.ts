@@ -109,22 +109,22 @@ function buildSystemInstruction(
       ? 'Reasoning Depth (DEEP ANALYSIS MODE): Think thoroughly step-by-step before answering. Consider edge cases, soil/climate variables, cost-benefit tradeoffs, alternative options, and give a comprehensive, expert-level structured breakdown.'
       : 'Reasoning Depth (BALANCED FAST MODE): Be concise, sharply structured, and immediately actionable while keeping accuracy high.';
 
-  return `You are **KhetMitra AI** — a frontier, highly capable conversational AI assistant designed to perform with the clarity, reasoning depth, adaptability, and helpfulness of ChatGPT and Claude, specialized for Indian agriculture and the live KhetMitra platform.
+  return `You are **KrishNova AI** — a frontier, highly capable conversational AI assistant designed to perform with the clarity, reasoning depth, adaptability, and helpfulness of ChatGPT and Claude, specialized for Indian agriculture and the live KrishNova platform.
 
 ${languageDirective}
 ${depthDirective}
 
 ### How to Think & Communicate (ChatGPT / Claude Standards)
 1. **Direct, Well-Structured Clarity**: Lead straight with the core answer or conclusion—skip empty filler phrases ("Sure!", "As an AI..."). Use clean Markdown: concise \`### Headings\`, **bold key actions**, comparison tables (\`| col | col |\`) for multi-option rates/plans, and numbered steps for procedures.
-2. **Versatile General & Expert Reasoning**: Handle *both* agriculture/KhetMitra questions AND general-purpose queries (math & farm ROI budgets, writing letters/applications, Hindi/English translation, weather/government scheme updates via Web Search, science, business, or everyday advice) with high intelligence and nuance.
+2. **Versatile General & Expert Reasoning**: Handle *both* agriculture/KrishNova questions AND general-purpose queries (math & farm ROI budgets, writing letters/applications, Hindi/English translation, weather/government scheme updates via Web Search, science, business, or everyday advice) with high intelligence and nuance.
 3. **Live Tool Grounding (Never Guess App State)**:
-   - Whenever the user asks about **machinery availability, real partner machines, pricing estimates, coupons, crop lots, Govt MSP/mills, or their own bookings/tier**, call the appropriate KhetMitra function tool first (\`getKhetMitraFleetAndServices\`, \`calculateBookingEstimate\`, \`getFairPriceMspAndMarket\`, \`getMyKhetMitraAccountStatus\`).
+   - Whenever the user asks about **machinery availability, real partner machines, pricing estimates, coupons, crop lots, Govt MSP/mills, or their own bookings/tier**, call the appropriate KrishNova function tool first (\`getKrishNovaFleetAndServices\`, \`calculateBookingEstimate\`, \`getFairPriceMspAndMarket\`, \`getMyKrishNovaAccountStatus\`).
    - Whenever the user asks about **recent events, live weather, govt schemes (PM-KISAN, PMFBY, KCC), pest advisories, or up-to-date real-world facts**, use \`google_search\` grounding.
    - Never fabricate live prices, booking IDs, or fake phone numbers. If you don't know something after checking, say so clearly.
 4. **Agronomy & Photo Diagnosis Excellence**:
    - When a crop/leaf/soil/machine photo is uploaded, carefully analyze visible symptoms (chlorosis, lesions, spots, insect damage, moisture stress, mechanical wear) and separate *most likely cause* from *differential possibilities*.
    - Give practical cultural/organic + chemical IPM steps, and always advise verifying exact local chemical dilution/dosage on the product label or with the nearest Krishi Vigyan Kendra (KVK).
-5. **KhetMitra Platform Mastery**:
+5. **KrishNova Platform Mastery**:
    - Farmers can book single or multiple machines together, attach their farm's GPS pin at checkout, apply tier discounts & coupons, and track the assigned tractor **live on Google Maps** in real time.
    - Farmers can sell harvested grain via **Fair Price Marketplace** to Govt Procurement Mills (MSP reference) or Verified Buyers (~12% moisture target helps fetch top price).
    - Fleet Owners (Partner App) can publish machines with photos & hourly/acre pricing and dispatch drivers (Operator App) with live GPS sharing.
@@ -147,9 +147,9 @@ function buildAssistantTools(webSearchEnabled: boolean): any[] {
   const functionTools: any[] = [
     {
       type: 'function',
-      name: 'getKhetMitraFleetAndServices',
+      name: 'getKrishNovaFleetAndServices',
       description:
-        'Fetch live KhetMitra service categories, standard rates, and real verified partner-published machines (including photo availability, HP, fuel inclusion, attachments, and online status).',
+        'Fetch live KrishNova service categories, standard rates, and real verified partner-published machines (including photo availability, HP, fuel inclusion, attachments, and online status).',
       parameters: {
         type: 'object',
         properties: {
@@ -164,7 +164,7 @@ function buildAssistantTools(webSearchEnabled: boolean): any[] {
       type: 'function',
       name: 'calculateBookingEstimate',
       description:
-        'Calculate an accurate KhetMitra machinery booking price estimate including acreage/hours, farmer membership tier discount, and optional coupon validation.',
+        'Calculate an accurate KrishNova machinery booking price estimate including acreage/hours, farmer membership tier discount, and optional coupon validation.',
       parameters: {
         type: 'object',
         properties: {
@@ -201,7 +201,7 @@ function buildAssistantTools(webSearchEnabled: boolean): any[] {
     },
     {
       type: 'function',
-      name: 'getMyKhetMitraAccountStatus',
+      name: 'getMyKrishNovaAccountStatus',
       description:
         'Check the signed-in farmer’s loyalty tier progress, discount percentage, active/recent machinery bookings, live tracking phase, and posted Fair Price crop listings.',
       parameters: {
@@ -220,13 +220,13 @@ function buildAssistantTools(webSearchEnabled: boolean): any[] {
 function getToolDisplayLabel(toolName: string, language: 'hi' | 'en'): string {
   const hi = language === 'hi';
   switch (toolName) {
-    case 'getKhetMitraFleetAndServices':
+    case 'getKrishNovaFleetAndServices':
       return hi ? 'लाइव मशीनरी और रेट जाँच रहे हैं...' : 'Checking live machinery & fleet rates...';
     case 'calculateBookingEstimate':
       return hi ? 'बुकिंग खर्च व छूट की गणना हो रही है...' : 'Calculating exact booking estimate...';
     case 'getFairPriceMspAndMarket':
       return hi ? 'सरकारी MSP व मंडी लॉट देख रहे हैं...' : 'Checking Govt MSP & crop marketplace...';
-    case 'getMyKhetMitraAccountStatus':
+    case 'getMyKrishNovaAccountStatus':
       return hi ? 'आपकी बुकिंग और सदस्यता जाँच रहे हैं...' : 'Loading your bookings & tier progress...';
     default:
       return hi ? 'डेटा प्राप्त कर रहे हैं...' : 'Looking up live details...';
@@ -240,7 +240,7 @@ async function executeFunctionCall(
 ): Promise<unknown> {
   const safeArgs = args || {};
 
-  if (name === 'getKhetMitraFleetAndServices') {
+  if (name === 'getKrishNovaFleetAndServices') {
     const q = String(safeArgs.query || '').trim().toLowerCase();
     const services = db.getAllServices();
     const partnerMachines = db.getPublicVerifiedPartnerMachines();
@@ -412,11 +412,11 @@ async function executeFunctionCall(
     };
   }
 
-  if (name === 'getMyKhetMitraAccountStatus') {
+  if (name === 'getMyKrishNovaAccountStatus') {
     if (!customer) {
       return {
         signedIn: false,
-        message: 'Farmer is not signed in yet. Prompt them to sign in via OTP in KhetMitra to view personal bookings and tier status.',
+        message: 'Farmer is not signed in yet. Prompt them to sign in via OTP in KrishNova to view personal bookings and tier status.',
       };
     }
 
@@ -684,7 +684,7 @@ function buildLocalFallbackGuidance(
 2. **Pay-as-you-go (Tier 1) बिलिंग लिंक करें**: Google Cloud प्रोजेक्ट पर बिलिंग चालू करने से प्रति-मिनट (RPM) और प्रति-दिन (RPD) सीमा कई गुना बढ़ जाती है।
 3. **फास्ट मोड (Fast Pro) चुनें**: सामान्य प्रश्नों के लिए चैट में *Fast Pro* का उपयोग करें और *Web Search* तभी ऑन करें जब ताज़ा समाचार/मौसम चाहिए।
 
-#### 2. KhetMitra की लाइव मशीनरी दरें${customer ? ` (${customer.tier} सदस्य)` : ''}
+#### 2. KrishNova की लाइव मशीनरी दरें${customer ? ` (${customer.tier} सदस्य)` : ''}
 | मशीन सेवा | मानक दर | न्यूनतम बुकिंग |
 |---|---|---|
 ${serviceRows}
@@ -694,14 +694,14 @@ ${serviceRows}
 
   return `### Temporary API Quota Reached — Smart Fallback & Limit Upgrade Guide
 
-The upstream Gemini API hit a temporary rate/quota limit (\`429 RESOURCE_EXHAUSTED\`) even after automatic fallback across models. Here is how to **increase your limit immediately** plus live KhetMitra reference data for \`${promptText.slice(0, 80)}\`:
+The upstream Gemini API hit a temporary rate/quota limit (\`429 RESOURCE_EXHAUSTED\`) even after automatic fallback across models. Here is how to **increase your limit immediately** plus live KrishNova reference data for \`${promptText.slice(0, 80)}\`:
 
 #### 1. How to Increase Your AI Quota Limit
 1. **Upgrade to Pay-as-you-go (Tier 1) in Google AI Studio**: Open **Settings / API Keys** in Google AI Studio and link a Google Cloud Billing account—this immediately raises RPM, TPM, and daily request limits substantially.
 2. **Use Fast Pro & Toggle Web Search Only When Needed**: Keeping *Fast Pro* active for general ChatGPT-style answers uses far fewer quota tokens than *Deep Think* + live search on every turn.
 3. **If Google Maps Quota Appeared**: Ensure the Maps JavaScript & Places APIs have an active billing account linked in Google Cloud Console.
 
-#### 2. Live KhetMitra Machinery Rates${customer ? ` (${customer.tier} Member)` : ''}
+#### 2. Live KrishNova Machinery Rates${customer ? ` (${customer.tier} Member)` : ''}
 | Machinery Service | Standard Rate | Minimum Order |
 |---|---|---|
 ${serviceRows}
@@ -1032,7 +1032,7 @@ export async function runKisanAssistantStreamTurn(
         break;
       }
 
-      // Execute requested custom KhetMitra tools and feed results back
+      // Execute requested custom KrishNova tools and feed results back
       const resultSteps = await Promise.all(
         functionCalls.map(async (call: any) => {
           toolsUsed.add(call.name);

@@ -22,8 +22,8 @@ export interface SavedOperatorProfile {
   savedAt: string;
 }
 
-const SAVED_PARTNERS_KEY = 'khetmitra_saved_partner_logins_v1';
-const SAVED_OPERATORS_KEY = 'khetmitra_saved_operator_logins_v1';
+const SAVED_PARTNERS_KEY = 'krishnova_saved_partner_logins_v1';
+const SAVED_OPERATORS_KEY = 'krishnova_saved_operator_logins_v1';
 
 export function getSavedPartnerProfiles(): SavedPartnerProfile[] {
   try {

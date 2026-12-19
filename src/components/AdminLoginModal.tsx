@@ -66,7 +66,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             <Lock className="w-6 h-6" />
           </div>
           <h3 className="text-xl font-bold tracking-tight">
-            {language === 'hi' ? 'खेतमित्र एडमिन लॉगिन' : 'KhetMitra Admin Login'}
+            {language === 'hi' ? 'KrishNova एडमिन लॉगिन' : 'KrishNova Admin Login'}
           </h3>
           <p className="text-xs text-slate-400">
             {language === 'hi'

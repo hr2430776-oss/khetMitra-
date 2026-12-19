@@ -425,9 +425,13 @@ export const BookServiceModal: React.FC<BookServiceModalProps> = ({
     setError(null);
 
     try {
+      const customerToken = localStorage.getItem('krishnova_customer_token') || '';
       const res = await fetch('/api/bookings/bulk', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(customerToken ? { Authorization: `Bearer ${customerToken}` } : {}),
+        },
         body: JSON.stringify({
           customerId: customer.id,
           items: selectedItems.map((item) => ({

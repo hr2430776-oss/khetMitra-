@@ -141,7 +141,7 @@ export const ServicesCatalogView: React.FC<ServicesCatalogViewProps> = ({
   const handleUpdatePrice = async (serviceId: string) => {
     if (!isAdmin || !tempPrice || tempPrice <= 0) return;
     try {
-      const adminToken = localStorage.getItem('khetmitra_admin_token') || '';
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch(`/api/services/${serviceId}/price`, {
         method: 'PUT',
         headers: {
@@ -198,7 +198,7 @@ export const ServicesCatalogView: React.FC<ServicesCatalogViewProps> = ({
 
     setSubmitting(true);
     try {
-      const adminToken = localStorage.getItem('khetmitra_admin_token') || '';
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
       const res = await fetch('/api/services', {
         method: 'POST',
         headers: {
@@ -308,7 +308,7 @@ export const ServicesCatalogView: React.FC<ServicesCatalogViewProps> = ({
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-emerald-300">
-              {language === 'hi' ? 'खेतमित्र कृषि यंत्र बेड़ा' : 'KhetMitra Fleet Services'}
+              {language === 'hi' ? 'KrishNova कृषि यंत्र बेड़ा' : 'KrishNova Fleet Services'}
             </span>
             <h2 className="text-xl sm:text-2xl font-black text-white mt-1">
               {t('services.title')}
@@ -489,7 +489,7 @@ export const ServicesCatalogView: React.FC<ServicesCatalogViewProps> = ({
                 >
                   <span className="flex items-center gap-1.5 font-bold">
                     <Tag className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>{customer?.tier || 'Mitra'}</span>
+                    <span>{customer?.tier || 'Nova'}</span>
                   </span>
                   <span className="font-extrabold text-emerald-600">
                     ₹{discountedRate}/{language === 'hi' ? service.unitHindi : service.unit} ({discountPercent}% OFF)

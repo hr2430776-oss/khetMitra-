@@ -30,9 +30,9 @@
   </g>
   <!-- Text Brand Badge -->
   <text x="256" y="425" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="52" font-weight="900" fill="#ffffff" letter-spacing="1">
-    Khet<tspan fill="#34d399">Mitra</tspan>
+    Krish<tspan fill="#34d399">Nova</tspan>
   </text>
   <text x="256" y="465" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="#fde047" opacity="0.95" letter-spacing="2">
-    OFFLINE AGRI PASS
+    SMART AGRICULTURE
   </text>
 </svg>

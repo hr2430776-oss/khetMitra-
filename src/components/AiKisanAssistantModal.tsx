@@ -64,7 +64,7 @@ interface AiKisanAssistantModalProps {
   onOpenFairPrice?: () => void;
 }
 
-const THREADS_STORAGE_KEY = 'khetmitra_ai_threads_v2';
+const THREADS_STORAGE_KEY = 'krishnova_ai_threads_v2';
 
 function loadSavedThreads(): SavedThread[] {
   try {
@@ -132,10 +132,10 @@ async function compressAssistantImage(file: File): Promise<string> {
 
 function getOrCreateClientKey(): string {
   try {
-    const existing = sessionStorage.getItem('khetmitra_ai_client_key');
+    const existing = sessionStorage.getItem('krishnova_ai_client_key');
     if (existing) return existing;
     const created = `km_${Math.random().toString(36).slice(2)}_${Date.now().toString(36)}`;
-    sessionStorage.setItem('khetmitra_ai_client_key', created);
+    sessionStorage.setItem('krishnova_ai_client_key', created);
     return created;
   } catch {
     return 'km_guest';
@@ -496,14 +496,14 @@ export const AiKisanAssistantModal: React.FC<AiKisanAssistantModalProps> = ({
             icon: Tractor,
             label: 'लाइव मशीनरी व खर्च गणना',
             prompt:
-              'KhetMitra पर अभी कौन-कौन सी मशीनें और पार्टनर ट्रैक्टर उपलब्ध हैं? 4 एकड़ जुताई का अनुमानित खर्च और कूपन बचत बताएं।',
+              'KrishNova पर अभी कौन-कौन सी मशीनें और पार्टनर ट्रैक्टर उपलब्ध हैं? 4 एकड़ जुताई का अनुमानित खर्च और कूपन बचत बताएं।',
           },
           {
             id: 'msp',
             icon: Wheat,
             label: 'MSP, सरकारी योजना व बिक्री',
             prompt:
-              'अभी गेहूँ और धान का सरकारी MSP क्या है और KhetMitra उचित मूल्य मंडी पर ज्यादा कीमत पाने के लिए नमी व ग्रेडिंग कैसे रखें?',
+              'अभी गेहूँ और धान का सरकारी MSP क्या है और KrishNova उचित मूल्य मंडी पर ज्यादा कीमत पाने के लिए नमी व ग्रेडिंग कैसे रखें?',
           },
           {
             id: 'weather',
@@ -526,14 +526,14 @@ export const AiKisanAssistantModal: React.FC<AiKisanAssistantModalProps> = ({
             icon: Tractor,
             label: 'Live Fleet & Cost Estimate',
             prompt:
-              'Check live KhetMitra machines & partner tractors available now, and calculate the estimated cost for 4 acres with any active coupon savings.',
+              'Check live KrishNova machines & partner tractors available now, and calculate the estimated cost for 4 acres with any active coupon savings.',
           },
           {
             id: 'msp',
             icon: Wheat,
             label: 'Govt MSP & Fair Price Selling',
             prompt:
-              'Check current Govt MSP rates and live Fair Price Marketplace lots on KhetMitra, plus grain moisture & grading tips to get maximum price.',
+              'Check current Govt MSP rates and live Fair Price Marketplace lots on KrishNova, plus grain moisture & grading tips to get maximum price.',
           },
           {
             id: 'weather',
@@ -677,7 +677,7 @@ export const AiKisanAssistantModal: React.FC<AiKisanAssistantModalProps> = ({
     streamAbortRef.current = controller;
 
     try {
-      const customerToken = localStorage.getItem('khetmitra_customer_token') || '';
+      const customerToken = localStorage.getItem('krishnova_customer_token') || '';
       const res = await fetch('/api/kisan-assistant/stream', {
         method: 'POST',
         headers: {
@@ -872,7 +872,7 @@ export const AiKisanAssistantModal: React.FC<AiKisanAssistantModalProps> = ({
 
     if (oldConv) {
       try {
-        const customerToken = localStorage.getItem('khetmitra_customer_token') || '';
+        const customerToken = localStorage.getItem('krishnova_customer_token') || '';
         await fetch('/api/kisan-assistant/reset', {
           method: 'POST',
           headers: {
@@ -967,7 +967,7 @@ export const AiKisanAssistantModal: React.FC<AiKisanAssistantModalProps> = ({
                   id="ai-kisan-assistant-title"
                   className="font-black text-sm sm:text-base leading-tight truncate"
                 >
-                  {language === 'hi' ? 'KhetMitra AI सहायक' : 'KhetMitra AI Assistant'}
+                  {language === 'hi' ? 'KrishNova AI सहायक' : 'KrishNova AI Assistant'}
                 </h2>
                 <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-400/20 text-emerald-200 border border-emerald-400/30">
                   {reasoningMode === 'deep'
@@ -981,8 +981,8 @@ export const AiKisanAssistantModal: React.FC<AiKisanAssistantModalProps> = ({
               </div>
               <p className="text-[11px] text-emerald-100/85 mt-0.5 truncate">
                 {language === 'hi'
-                  ? 'लाइव स्ट्रीमिंग • वेब सर्च • खेतमित्र लाइव डेटा टूल्स'
-                  : 'Live Streaming • Web Search • KhetMitra Live Fleet & MSP Tools'}
+                  ? 'लाइव स्ट्रीमिंग • वेब सर्च • KrishNova लाइव डेटा टूल्स'
+                  : 'Live Streaming • Web Search • KrishNova Live Fleet & MSP Tools'}
               </p>
             </div>
           </div>
@@ -1099,13 +1099,13 @@ export const AiKisanAssistantModal: React.FC<AiKisanAssistantModalProps> = ({
                               ? `राम राम ${customer.fullName} जी!`
                               : `Namaste, ${customer.fullName}!`
                             : language === 'hi'
-                            ? 'KhetMitra AI में आपका स्वागत है'
-                            : 'Welcome to KhetMitra AI'}
+                            ? 'KrishNova AI में आपका स्वागत है'
+                            : 'Welcome to KrishNova AI'}
                         </h3>
                         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                           {language === 'hi'
-                            ? 'ChatGPT व Claude जैसी गहन समझ और लाइव KhetMitra डेटा के साथ — फसल फोटो जांच, लाइव ट्रैक्टर रेट व बुकिंग खर्च, सरकारी MSP, वेब खोज या किसी भी प्रश्न का तुरंत उत्तर पाएं।'
-                            : 'Ask anything with ChatGPT/Claude-grade reasoning grounded in live KhetMitra data and web search — crop leaf diagnosis, real fleet rates & cost calculations, Govt MSP, schemes, writing, or general help.'}
+                            ? 'ChatGPT व Claude जैसी गहन समझ और लाइव KrishNova डेटा के साथ — फसल फोटो जांच, लाइव ट्रैक्टर रेट व बुकिंग खर्च, सरकारी MSP, वेब खोज या किसी भी प्रश्न का तुरंत उत्तर पाएं।'
+                            : 'Ask anything with ChatGPT/Claude-grade reasoning grounded in live KrishNova data and web search — crop leaf diagnosis, real fleet rates & cost calculations, Govt MSP, schemes, writing, or general help.'}
                         </p>
                       </div>
                     </div>
@@ -1209,7 +1209,7 @@ export const AiKisanAssistantModal: React.FC<AiKisanAssistantModalProps> = ({
                                 <span className="text-[11px] font-extrabold text-emerald-900 flex items-center gap-1.5">
                                   <Sprout className="w-3.5 h-3.5 text-emerald-700" />
                                   <span>
-                                    {language === 'hi' ? 'KhetMitra AI' : 'KhetMitra AI'}
+                                    {language === 'hi' ? 'KrishNova AI' : 'KrishNova AI'}
                                   </span>
                                   {isCurrentlyStreamingThis && liveStatusLabel && (
                                     <span className="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">

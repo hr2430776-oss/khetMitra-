@@ -159,9 +159,9 @@ export const HowToOperateChart: React.FC<HowToOperateChartProps> = ({
   const tierLevels = tiers && tiers.length > 0
     ? tiers
     : [
-        { id: 'Bronze', name: 'Bronze Mitra', nameHindi: 'कांस्य मित्र', discountPercent: 5, minBookings: 0, minSpend: 0 },
-        { id: 'Silver', name: 'Silver Mitra', nameHindi: 'रजत मित्र', discountPercent: 10, minBookings: 3, minSpend: 10000 },
-        { id: 'Gold', name: 'Gold Mitra', nameHindi: 'स्वर्ण मित्र', discountPercent: 15, minBookings: 8, minSpend: 25000 },
+        { id: 'Bronze', name: 'Bronze Nova', nameHindi: 'कांस्य नोवा', discountPercent: 5, minBookings: 0, minSpend: 0 },
+        { id: 'Silver', name: 'Silver Nova', nameHindi: 'रजत नोवा', discountPercent: 10, minBookings: 3, minSpend: 10000 },
+        { id: 'Gold', name: 'Gold Nova', nameHindi: 'स्वर्ण नोवा', discountPercent: 15, minBookings: 8, minSpend: 25000 },
         { id: 'Platinum', name: 'Platinum VIP', nameHindi: 'प्लैटिनम वीआईपी', discountPercent: 20, minBookings: 15, minSpend: 50000 },
       ];
 
@@ -187,8 +187,8 @@ export const HowToOperateChart: React.FC<HowToOperateChartProps> = ({
           <div>
             <h3 className={`text-base sm:text-lg font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
               {language === 'hi'
-                ? 'खेतमित्र कैसे चलाएं — सरल चरण चार्ट'
-                : 'How to Operate KhetMitra — Visual Guide Chart'}
+                ? 'KrishNova कैसे चलाएं — सरल चरण चार्ट'
+                : 'How to Operate KrishNova — Visual Guide Chart'}
             </h3>
             <p className={`text-xs mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               {language === 'hi'

@@ -81,14 +81,14 @@ export const TierUpgradeModal: React.FC<TierUpgradeModalProps> = ({
           </h2>
           <p className="text-slate-300 text-sm max-w-sm mx-auto">
             {language === 'hi'
-              ? 'आपकी सत्यापित सेवाओं के आधार पर आपकी खेतमित्र सदस्यता उन्नत हो गई है।'
-              : 'Your KhetMitra membership has been automatically upgraded.'}
+              ? 'आपकी सत्यापित सेवाओं के आधार पर आपकी KrishNova सदस्यता उन्नत हो गई है।'
+              : 'Your KrishNova membership has been automatically upgraded.'}
           </p>
 
           <div className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-white/10 border border-white/15 text-sm font-semibold">
             <span className="text-slate-400">{oldTier}</span>
             <ArrowRight className="w-4 h-4 text-amber-400" />
-            <span className="text-amber-300 font-bold uppercase">{newTier} MITRA</span>
+            <span className="text-amber-300 font-bold uppercase">{newTier} NOVA</span>
           </div>
         </div>
 

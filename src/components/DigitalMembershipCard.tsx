@@ -59,7 +59,7 @@ export const DigitalMembershipCard: React.FC<DigitalMembershipCardProps> = ({
           qrFg: '#542911',
           shadow: 'shadow-[0_18px_40px_rgba(100,45,15,0.42)]',
           labelHindi: 'कांस्य सदस्यता',
-          tag: 'BRONZE MITRA',
+          tag: 'BRONZE NOVA',
           perkSummaryHi: '5% बचत • मानक प्राथमिकता',
           perkSummaryEn: '5% Savings • Standard Dispatch',
         };
@@ -74,7 +74,7 @@ export const DigitalMembershipCard: React.FC<DigitalMembershipCardProps> = ({
           qrFg: '#1e293b',
           shadow: 'shadow-[0_18px_40px_rgba(71,85,105,0.42)]',
           labelHindi: 'रजत सदस्यता',
-          tag: 'SILVER MITRA',
+          tag: 'SILVER NOVA',
           perkSummaryHi: '10% बचत • 4 घंटे में आवंटन',
           perkSummaryEn: '10% Savings • 4h Priority Dispatch',
         };
@@ -89,7 +89,7 @@ export const DigitalMembershipCard: React.FC<DigitalMembershipCardProps> = ({
           qrFg: '#78350f',
           shadow: 'shadow-[0_20px_45px_rgba(217,119,6,0.4)]',
           labelHindi: 'स्वर्ण सदस्यता',
-          tag: 'GOLD MITRA',
+          tag: 'GOLD NOVA',
           perkSummaryHi: '15% बचत • हार्वेस्टर गारंटी',
           perkSummaryEn: '15% Savings • Harvester Priority',
         };
@@ -127,8 +127,8 @@ export const DigitalMembershipCard: React.FC<DigitalMembershipCardProps> = ({
     if (navigator.share) {
       navigator
         .share({
-          title: `KhetMitra ${tier} Digital Card`,
-          text: `Farmer: ${customerName} | Membership ID: ${membershipId} (${tier} Mitra)`,
+          title: `KrishNova ${tier} Digital Card`,
+          text: `Farmer: ${customerName} | Membership ID: ${membershipId} (${tier} Nova)`,
           url: window.location.href,
         })
         .catch(() => {});
@@ -169,7 +169,7 @@ export const DigitalMembershipCard: React.FC<DigitalMembershipCardProps> = ({
               </div>
               <div>
                 <span className="font-extrabold text-lg sm:text-xl tracking-tight text-white block leading-none">
-                  Khet<span className="text-emerald-400">Mitra</span>
+                  Krish<span className="text-emerald-400">Nova</span>
                 </span>
                 <p className="text-[10px] sm:text-[11px] font-medium text-emerald-300/90 mt-1 leading-none">
                   {revoked
@@ -318,8 +318,8 @@ export const DigitalMembershipCard: React.FC<DigitalMembershipCardProps> = ({
 
             <div className="bg-black/35 backdrop-blur-md rounded-xl p-2.5 border border-white/15 text-[11px] leading-relaxed text-slate-200">
               {language === 'hi'
-                ? 'यह डिजिटल कार्ड खेतमित्र अधिकृत किसान सदस्यता प्रमाणित करता है। हर सत्यापित सेवा पर सीधी छूट व स्वचालित श्रेणी अपग्रेड लागू होते हैं।'
-                : 'Authorized KhetMitra digital farmer membership pass. Automatic tier discounts apply directly on verified agricultural services.'}
+                ? 'यह डिजिटल कार्ड KrishNova अधिकृत किसान सदस्यता प्रमाणित करता है। हर सत्यापित सेवा पर सीधी छूट व स्वचालित श्रेणी अपग्रेड लागू होते हैं।'
+                : 'Authorized KrishNova digital farmer membership pass. Automatic tier discounts apply directly on verified agricultural services.'}
             </div>
 
             <div className="flex items-center justify-between text-xs pt-0.5">

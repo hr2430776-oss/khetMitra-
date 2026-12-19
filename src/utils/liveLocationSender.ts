@@ -128,7 +128,13 @@ export function useLiveLocationBroadcaster(getAuthToken: () => string) {
     try {
       const ws = new WebSocket(`${proto}//${window.location.host}/ws/tracking`);
       ws.onopen = () => {
-        ws.send(JSON.stringify({ type: 'subscribe', bookingId }));
+        ws.send(
+          JSON.stringify({
+            type: 'subscribe',
+            bookingId,
+            token: getTokenRef.current(),
+          })
+        );
       };
       wsRef.current = ws;
     } catch {

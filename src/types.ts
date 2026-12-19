@@ -236,9 +236,14 @@ export interface PartnerMachineListing {
   machineLng?: number;
   locationSharedAt?: string;
   isOnline: boolean;
+  priceVerificationStatus?: MachinePriceVerificationStatus;
+  priceVerificationNote?: string;
+  priceVerifiedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
+
+export type MachinePriceVerificationStatus = 'pending' | 'verified' | 'rejected';
 
 export interface OperatorOrderDecision {
   id: string;
@@ -376,7 +381,7 @@ export type EquipmentCategory =
 
 export interface EquipmentItem {
   id: string;
-  customerId?: string; // If null, represents KhetMitra community fleet machinery
+  customerId?: string; // If null, represents KrishNova community fleet machinery
   ownerType: 'farmer' | 'fleet';
   name: string;
   brand: string;
@@ -478,5 +483,14 @@ export interface CropPurchaseInquiry {
   status: 'pending' | 'accepted' | 'declined' | 'completed';
   createdAt: string;
   updatedAt: string;
+}
+
+export interface SupportContact {
+  name: string;
+  nameHindi: string;
+  mobile: string;
+  whatsappNumber: string;
+  email: string;
+  updatedAt?: string;
 }
 

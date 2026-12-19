@@ -1,4 +1,4 @@
-# KhetMitra Firestore Security Specification (`security_spec.md`)
+# KrishNova Firestore Security Specification (`security_spec.md`)
 
 ## 1. Data Invariants
 

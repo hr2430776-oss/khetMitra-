@@ -26,6 +26,7 @@ import {
   CropVerificationStatus,
   BookingLiveTracking,
   BookingTrackingPhase,
+  SupportContact,
 } from '../src/types.ts';
 import {
   INITIAL_CUSTOMERS,
@@ -39,15 +40,12 @@ import {
 
 interface AdminCredentials {
   email: string;
-  password: string;
+  password?: string; // Legacy plaintext field migrated to passwordHash on load
+  passwordHash?: string;
   name: string;
 }
 
-const DEFAULT_ADMIN_CREDENTIALS: AdminCredentials = {
-  email: 'hr2430776@gmail.com',
-  password: '07071981',
-  name: 'KhetMitra Admin',
-};
+const DEFAULT_ADMIN_NAME = 'KrishNova Admin';
 
 interface OtpRecord {
   otp: string;
@@ -108,6 +106,7 @@ interface DatabaseSchema {
   verifiedRegistrations: Record<string, VerifiedRegistrationRecord>;
   sessions: Record<string, SessionRecord>;
   adminCredentials?: AdminCredentials;
+  supportContact?: SupportContact;
 }
 
 function hashPassword(password: string): string {
@@ -151,7 +150,18 @@ function sanitizeBuyer(b: StoredCropBuyer): CropBuyer {
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DB_FILE = path.join(DATA_DIR, 'khetmitra-db.json');
+const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+const DB_FILE = path.join(DATA_DIR, 'krishnova-db.json');
+const BACKUP_FILE = path.join(BACKUP_DIR, 'krishnova-db.backup.json');
+let lastBackupAt = 0;
+
+const DEFAULT_SUPPORT_CONTACT: SupportContact = {
+  name: 'Harshraj',
+  nameHindi: 'हर्षराज',
+  mobile: '9321886560',
+  whatsappNumber: '919321886560',
+  email: 'hr2430776@gmail.com',
+};
 
 function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) {
@@ -159,28 +169,45 @@ function ensureDataDir() {
   }
 }
 
+function getEnvAdminCredentials(): { email: string; password: string; name: string } | null {
+  const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+  const password = (process.env.ADMIN_PASSWORD || '').trim();
+  if (!email || !password) return null;
+  return { email, password, name: DEFAULT_ADMIN_NAME };
+}
+
+function timingSafeStringEqual(a: string, b: string): boolean {
+  const bufA = crypto.createHash('sha256').update(a).digest();
+  const bufB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function createInitialDb(): DatabaseSchema {
+  return {
+    customers: INITIAL_CUSTOMERS,
+    bookings: INITIAL_BOOKINGS,
+    tiers: INITIAL_TIERS,
+    gifts: INITIAL_GIFTS_CATALOG,
+    coupons: INITIAL_COUPONS,
+    equipment: INITIAL_EQUIPMENT,
+    services: INITIAL_SERVICES,
+    partners: [],
+    partnerMachines: [],
+    operators: [],
+    cropListings: [],
+    cropBuyers: [],
+    cropInquiries: [],
+    otps: {},
+    verifiedRegistrations: {},
+    sessions: {},
+    adminCredentials: undefined,
+  };
+}
+
 function loadDatabase(): DatabaseSchema {
   ensureDataDir();
   if (!fs.existsSync(DB_FILE)) {
-    const initialDb: DatabaseSchema = {
-      customers: INITIAL_CUSTOMERS,
-      bookings: INITIAL_BOOKINGS,
-      tiers: INITIAL_TIERS,
-      gifts: INITIAL_GIFTS_CATALOG,
-      coupons: INITIAL_COUPONS,
-      equipment: INITIAL_EQUIPMENT,
-      services: INITIAL_SERVICES,
-      partners: [],
-      partnerMachines: [],
-      operators: [],
-      cropListings: [],
-      cropBuyers: [],
-      cropInquiries: [],
-      otps: {},
-      verifiedRegistrations: {},
-      sessions: {},
-      adminCredentials: { ...DEFAULT_ADMIN_CREDENTIALS },
-    };
+    const initialDb = createInitialDb();
     saveDatabase(initialDb);
     return initialDb;
   }
@@ -202,11 +229,23 @@ function loadDatabase(): DatabaseSchema {
       resolvedServices = [...INITIAL_SERVICES, ...customServices];
     }
 
+    // Automatically migrate any legacy plaintext admin password to salted scrypt hash
+    let adminCreds: AdminCredentials | undefined = parsed.adminCredentials;
+    let migratedAdminPassword = false;
+    if (adminCreds && typeof adminCreds.password === 'string' && adminCreds.password.length > 0) {
+      adminCreds = {
+        email: String(adminCreds.email || '').trim().toLowerCase(),
+        name: adminCreds.name || DEFAULT_ADMIN_NAME,
+        passwordHash: hashPassword(adminCreds.password),
+      };
+      migratedAdminPassword = true;
+    }
+
     const dbObj: DatabaseSchema = {
       customers: Array.isArray(parsed.customers) ? parsed.customers : [],
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
       tiers: Array.isArray(parsed.tiers) && parsed.tiers.length > 0 ? parsed.tiers : INITIAL_TIERS,
-      gifts: Array.isArray(parsed.gifts) && parsed.gifts.length > 0 ? parsed.gifts : INITIAL_GIFTS_CATALOG,
+      gifts: Array.isArray(parsed.gifts) ? parsed.gifts : INITIAL_GIFTS_CATALOG,
       coupons: Array.isArray(parsed.coupons) ? parsed.coupons : INITIAL_COUPONS,
       equipment: Array.isArray(parsed.equipment) ? parsed.equipment : [],
       services: resolvedServices,
@@ -219,33 +258,26 @@ function loadDatabase(): DatabaseSchema {
       otps: parsed.otps || {},
       verifiedRegistrations: parsed.verifiedRegistrations || {},
       sessions: parsed.sessions || {},
-      adminCredentials: parsed.adminCredentials || { ...DEFAULT_ADMIN_CREDENTIALS },
+      adminCredentials: adminCreds,
+      supportContact: parsed.supportContact || undefined,
     };
-    if (needsKathaCatalogUpgrade) {
+    if (needsKathaCatalogUpgrade || migratedAdminPassword) {
       saveDatabase(dbObj);
     }
     return dbObj;
   } catch (err) {
-    console.error('Failed to parse db file, restoring defaults:', err);
-    const initialDb: DatabaseSchema = {
-      customers: INITIAL_CUSTOMERS,
-      bookings: INITIAL_BOOKINGS,
-      tiers: INITIAL_TIERS,
-      gifts: INITIAL_GIFTS_CATALOG,
-      coupons: INITIAL_COUPONS,
-      equipment: INITIAL_EQUIPMENT,
-      services: INITIAL_SERVICES,
-      partners: [],
-      partnerMachines: [],
-      operators: [],
-      cropListings: [],
-      cropBuyers: [],
-      cropInquiries: [],
-      otps: {},
-      verifiedRegistrations: {},
-      sessions: {},
-      adminCredentials: { ...DEFAULT_ADMIN_CREDENTIALS },
-    };
+    console.error('Failed to parse db file, attempting backup recovery:', err);
+    if (fs.existsSync(BACKUP_FILE)) {
+      try {
+        const backupRaw = fs.readFileSync(BACKUP_FILE, 'utf-8');
+        const recovered = JSON.parse(backupRaw) as DatabaseSchema;
+        saveDatabase(recovered);
+        return recovered;
+      } catch (backupErr) {
+        console.error('Backup recovery failed:', backupErr);
+      }
+    }
+    const initialDb = createInitialDb();
     saveDatabase(initialDb);
     return initialDb;
   }
@@ -253,7 +285,25 @@ function loadDatabase(): DatabaseSchema {
 
 function saveDatabase(data: DatabaseSchema): void {
   ensureDataDir();
-  fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+  const payload = JSON.stringify(data, null, 2);
+  const tmpFile = `${DB_FILE}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpFile, payload, 'utf-8');
+  fs.renameSync(tmpFile, DB_FILE);
+
+  const now = Date.now();
+  if (now - lastBackupAt > 5 * 60 * 1000) {
+    try {
+      if (!fs.existsSync(BACKUP_DIR)) {
+        fs.mkdirSync(BACKUP_DIR, { recursive: true });
+      }
+      const backupTmp = `${BACKUP_FILE}.tmp`;
+      fs.writeFileSync(backupTmp, payload, 'utf-8');
+      fs.renameSync(backupTmp, BACKUP_FILE);
+      lastBackupAt = now;
+    } catch {
+      // Non-fatal backup write failure
+    }
+  }
 }
 
 export function generateMembershipId(tier: MembershipTier, mobile: string): string {
@@ -310,7 +360,7 @@ export const db = {
     }
 
     const cleanEntered = enteredOtp.replace(/\D/g, '').trim();
-    const isValid = stored.otp.trim() === cleanEntered;
+    const isValid = timingSafeStringEqual(stored.otp.trim(), cleanEntered);
     if (isValid) {
       delete data.otps[mobile];
       saveDatabase(data);
@@ -527,7 +577,7 @@ export const db = {
           fromTier: 'Bronze',
           toTier: 'Bronze',
           date: new Date().toISOString(),
-          reason: 'Initial enrollment into KhetMitra loyalty club',
+          reason: 'Initial enrollment into KrishNova loyalty club',
         },
       ],
       ...(params.password ? { passwordHash: hashPassword(params.password) } : {}),
@@ -588,7 +638,7 @@ export const db = {
       ...existing,
       cardAccessRevoked: revoked,
       cardRevokedReason: revoked
-        ? cleanReason || 'Digital membership card access removed by KhetMitra Admin'
+        ? cleanReason || 'Digital membership card access removed by KrishNova Admin'
         : undefined,
       cardRevokedAt: revoked ? nowIso : undefined,
       updatedAt: nowIso,
@@ -955,6 +1005,15 @@ export const db = {
     return newGift;
   },
 
+  deleteGift(giftId: string): GiftCatalogItem | null {
+    const data = loadDatabase();
+    const index = data.gifts.findIndex((g) => g.id === giftId);
+    if (index === -1) return null;
+    const [removed] = data.gifts.splice(index, 1);
+    saveDatabase(data);
+    return removed;
+  },
+
   redeemCustomerGift(customerId: string, unlockedGiftId: string): boolean {
     const data = loadDatabase();
     const customer = data.customers.find((c) => c.id === customerId);
@@ -1301,7 +1360,7 @@ export const db = {
       serviceTypeHindi: serviceData.serviceTypeHindi,
       cost: serviceData.cost,
       notes: serviceData.notes,
-      technicianName: serviceData.technicianName || 'KhetMitra Certified Field Technician',
+      technicianName: serviceData.technicianName || 'KrishNova Certified Field Technician',
       invoiceOrJobCardNo: `JC-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
     };
 
@@ -1397,41 +1456,108 @@ export const db = {
     return srv;
   },
 
-  // --- ADMIN AUTH & CHANGEABLE PASSWORD ---
-  getAdminInfo(): { email: string; name: string } {
+  // --- ADMIN AUTH & HASHED CHANGEABLE PASSWORD ---
+  isAdminConfigured(): boolean {
+    if (getEnvAdminCredentials()) return true;
     const data = loadDatabase();
-    const creds = data.adminCredentials || DEFAULT_ADMIN_CREDENTIALS;
-    return { email: creds.email, name: creds.name };
+    return Boolean(data.adminCredentials?.email && data.adminCredentials?.passwordHash);
+  },
+
+  setupInitialAdmin(email: string, password: string): { success: boolean; message: string; admin?: { email: string; name: string } } {
+    if (getEnvAdminCredentials()) {
+      return { success: false, message: 'Admin credentials are managed by environment configuration.' };
+    }
+    const data = loadDatabase();
+    if (data.adminCredentials?.passwordHash) {
+      return { success: false, message: 'Admin account is already initialized.' };
+    }
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPassword = String(password || '').trim();
+    if (!cleanEmail.includes('@') || cleanPassword.length < 6) {
+      return { success: false, message: 'Valid admin email and password (min 6 chars) are required.' };
+    }
+    data.adminCredentials = {
+      email: cleanEmail,
+      name: DEFAULT_ADMIN_NAME,
+      passwordHash: hashPassword(cleanPassword),
+    };
+    saveDatabase(data);
+    return {
+      success: true,
+      message: 'Initial admin account configured successfully.',
+      admin: { email: cleanEmail, name: DEFAULT_ADMIN_NAME },
+    };
+  },
+
+  getAdminInfo(): { email: string; name: string } {
+    const envCreds = getEnvAdminCredentials();
+    if (envCreds) {
+      return { email: envCreds.email, name: envCreds.name };
+    }
+    const data = loadDatabase();
+    const creds = data.adminCredentials;
+    return {
+      email: creds?.email || '',
+      name: creds?.name || DEFAULT_ADMIN_NAME,
+    };
   },
 
   verifyAdminCredentials(email: string, password: string): { email: string; name: string } | null {
-    const data = loadDatabase();
-    const creds = data.adminCredentials || DEFAULT_ADMIN_CREDENTIALS;
     const cleanEmail = (email || '').trim().toLowerCase();
-    if (cleanEmail === creds.email.toLowerCase() && password === creds.password) {
-      return { email: creds.email, name: creds.name };
+    const rawPassword = typeof password === 'string' ? password : '';
+    if (!cleanEmail || !rawPassword) return null;
+
+    const envCreds = getEnvAdminCredentials();
+    if (envCreds) {
+      if (
+        timingSafeStringEqual(cleanEmail, envCreds.email) &&
+        timingSafeStringEqual(rawPassword, envCreds.password)
+      ) {
+        return { email: envCreds.email, name: envCreds.name };
+      }
+      return null;
+    }
+
+    const data = loadDatabase();
+    const creds = data.adminCredentials;
+    if (!creds || !creds.email || !creds.passwordHash) return null;
+    if (
+      timingSafeStringEqual(cleanEmail, creds.email.toLowerCase()) &&
+      verifyPasswordHash(rawPassword, creds.passwordHash)
+    ) {
+      return { email: creds.email, name: creds.name || DEFAULT_ADMIN_NAME };
     }
     return null;
   },
 
   changeAdminPassword(currentPassword: string, newPassword: string): { success: boolean; message: string } {
+    if (getEnvAdminCredentials()) {
+      return {
+        success: false,
+        message: 'Admin password is set via server environment variable (ADMIN_PASSWORD). Update it in Settings -> Secrets.',
+      };
+    }
     const data = loadDatabase();
-    const creds = data.adminCredentials || { ...DEFAULT_ADMIN_CREDENTIALS };
-    if (currentPassword !== creds.password) {
+    const creds = data.adminCredentials;
+    if (!creds || !creds.passwordHash) {
+      return { success: false, message: 'Admin account is not initialized.' };
+    }
+    if (!verifyPasswordHash(String(currentPassword || ''), creds.passwordHash)) {
       return { success: false, message: 'Current password is incorrect' };
     }
-    if (!newPassword || newPassword.trim().length < 4) {
-      return { success: false, message: 'New password must be at least 4 characters' };
+    if (!newPassword || newPassword.trim().length < 6) {
+      return { success: false, message: 'New password must be at least 6 characters' };
     }
     data.adminCredentials = {
-      ...creds,
-      password: newPassword.trim(),
+      email: creds.email,
+      name: creds.name || DEFAULT_ADMIN_NAME,
+      passwordHash: hashPassword(newPassword.trim()),
     };
     saveDatabase(data);
     return { success: true, message: 'Admin password updated successfully' };
   },
 
-  // --- PARTNER OWNERS (KHETMITRA VERIFICATION REQUIRED TO SIGN IN) ---
+  // --- PARTNER OWNERS (KRISHNOVA VERIFICATION REQUIRED TO SIGN IN) ---
   getAllPartners(): PartnerOwner[] {
     const data = loadDatabase();
     return (data.partners || []).map(sanitizePartner);
@@ -1585,7 +1711,11 @@ export const db = {
         .map((p) => p.id)
     );
     return (data.partnerMachines || []).filter(
-      (m) => m.isOnline && verifiedPartnerIds.has(m.partnerId)
+      (m) =>
+        m.isOnline &&
+        verifiedPartnerIds.has(m.partnerId) &&
+        m.priceVerificationStatus !== 'pending' &&
+        m.priceVerificationStatus !== 'rejected'
     );
   },
 
@@ -1605,6 +1735,9 @@ export const db = {
       id: `pm_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
       partnerId: partner.id,
       partnerName: partner.businessName,
+      priceVerificationStatus: 'pending',
+      priceVerificationNote: undefined,
+      priceVerifiedAt: undefined,
       createdAt: now,
       updatedAt: now,
     };
@@ -1632,7 +1765,7 @@ export const db = {
     partnerId: string,
     machineId: string,
     updates: Partial<PartnerMachineListing>
-  ): PartnerMachineListing | null {
+  ): { machine: PartnerMachineListing; priceResetForReview: boolean } | null {
     const data = loadDatabase();
     if (!Array.isArray(data.partnerMachines)) return null;
     const idx = data.partnerMachines.findIndex(
@@ -1640,12 +1773,60 @@ export const db = {
     );
     if (idx === -1) return null;
 
+    const existing = data.partnerMachines[idx];
+    const rateChanged =
+      updates.baseRatePerUnit !== undefined &&
+      Number(updates.baseRatePerUnit) !== Number(existing.baseRatePerUnit);
+    const unitChanged =
+      updates.unit !== undefined && updates.unit !== existing.unit;
+    const priceResetForReview = rateChanged || unitChanged;
+
+    // Never allow partner updates to self-approve price verification
+    const safeUpdates = { ...updates };
+    delete safeUpdates.priceVerificationStatus;
+    delete safeUpdates.priceVerificationNote;
+    delete safeUpdates.priceVerifiedAt;
+
     data.partnerMachines[idx] = {
-      ...data.partnerMachines[idx],
-      ...updates,
+      ...existing,
+      ...safeUpdates,
       id: machineId,
       partnerId,
+      ...(priceResetForReview
+        ? {
+            priceVerificationStatus: 'pending' as const,
+            priceVerificationNote: undefined,
+            priceVerifiedAt: undefined,
+          }
+        : {}),
       updatedAt: new Date().toISOString(),
+    };
+    saveDatabase(data);
+    return { machine: data.partnerMachines[idx], priceResetForReview };
+  },
+
+  setPartnerMachinePriceVerification(
+    machineId: string,
+    status: 'verified' | 'rejected' | 'pending',
+    note?: string,
+    approvedRate?: number
+  ): PartnerMachineListing | null {
+    const data = loadDatabase();
+    if (!Array.isArray(data.partnerMachines)) return null;
+    const idx = data.partnerMachines.findIndex((m) => m.id === machineId);
+    if (idx === -1) return null;
+
+    const now = new Date().toISOString();
+    const existing = data.partnerMachines[idx];
+    data.partnerMachines[idx] = {
+      ...existing,
+      priceVerificationStatus: status,
+      priceVerificationNote: note !== undefined ? note.trim().slice(0, 300) : existing.priceVerificationNote,
+      priceVerifiedAt: status === 'pending' ? undefined : now,
+      ...(approvedRate !== undefined && Number.isFinite(approvedRate) && approvedRate > 0
+        ? { baseRatePerUnit: Math.round(approvedRate) }
+        : {}),
+      updatedAt: now,
     };
     saveDatabase(data);
     return data.partnerMachines[idx];
@@ -1980,7 +2161,7 @@ export const db = {
   },
 
   // =====================================================================
-  // FAIR PRICE CROP MARKETPLACE & GOVT MILL SELLING (WITH KHETMITRA KYC)
+  // FAIR PRICE CROP MARKETPLACE & GOVT MILL SELLING (WITH KRISHNOVA KYC)
   // =====================================================================
 
   getAllCropListings(filter?: {
@@ -2401,7 +2582,7 @@ export const db = {
         const createdPartner: StoredPartner = {
           id: String(incomingPartner.id),
           fullName: String(incomingPartner.fullName || 'Partner Owner'),
-          businessName: String(incomingPartner.businessName || 'KhetMitra Fleet'),
+          businessName: String(incomingPartner.businessName || 'KrishNova Fleet'),
           email: cleanEmail,
           mobile: String(incomingPartner.mobile || '').replace(/\D/g, ''),
           village: String(incomingPartner.village || ''),
@@ -2443,7 +2624,7 @@ export const db = {
         const createdOp: StoredOperator = {
           id: String(incomingOp.id),
           partnerId: String(incomingOp.partnerId),
-          partnerBusinessName: String(incomingOp.partnerBusinessName || 'KhetMitra Fleet'),
+          partnerBusinessName: String(incomingOp.partnerBusinessName || 'KrishNova Fleet'),
           name: String(incomingOp.name || 'Operator'),
           email: cleanEmail,
           phone: String(incomingOp.phone || '').replace(/\D/g, ''),
@@ -2475,7 +2656,7 @@ export const db = {
         const createdMachine: PartnerMachineListing = {
           id: String(incomingMachine.id),
           partnerId: String(incomingMachine.partnerId),
-          partnerName: String(incomingMachine.partnerName || 'KhetMitra Fleet'),
+          partnerName: String(incomingMachine.partnerName || 'KrishNova Fleet'),
           machineTitle: String(incomingMachine.machineTitle),
           serviceCategory: String(incomingMachine.serviceCategory || 'Tractor Plowing'),
           brandModel: String(incomingMachine.brandModel || incomingMachine.machineTitle),
@@ -2516,6 +2697,29 @@ export const db = {
       restoredOperators,
       restoredMachines,
     };
+  },
+
+  getSupportContact(): SupportContact {
+    const data = loadDatabase();
+    return {
+      ...DEFAULT_SUPPORT_CONTACT,
+      ...(data.supportContact || {}),
+    };
+  },
+
+  updateSupportContact(updates: Omit<SupportContact, 'updatedAt'>): SupportContact {
+    const data = loadDatabase();
+    const updated: SupportContact = {
+      name: updates.name.trim(),
+      nameHindi: updates.nameHindi.trim() || updates.name.trim(),
+      mobile: updates.mobile.replace(/\D/g, ''),
+      whatsappNumber: updates.whatsappNumber.replace(/\D/g, ''),
+      email: updates.email.trim().toLowerCase(),
+      updatedAt: new Date().toISOString(),
+    };
+    data.supportContact = updated;
+    saveDatabase(data);
+    return updated;
   },
 };
 

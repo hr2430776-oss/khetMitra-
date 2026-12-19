@@ -105,7 +105,7 @@ export const OperatorAuthModal: React.FC<OperatorAuthModalProps> = ({
             <UserCheck className="w-6 h-6" />
           </div>
           <h3 className="text-xl font-bold tracking-tight">
-            {language === 'hi' ? 'ऑपरेटर / ड्राइवर ऐप लॉगिन' : 'KhetMitra Operator App'}
+            {language === 'hi' ? 'ऑपरेटर / ड्राइवर ऐप लॉगिन' : 'KrishNova Operator App'}
           </h3>
           <p className="text-xs text-slate-400">
             {language === 'hi'

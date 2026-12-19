@@ -29,7 +29,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error('KhetMitra ErrorBoundary caught:', error, info);
+    console.error('KrishNova ErrorBoundary caught:', error, info);
   }
 
   render() {

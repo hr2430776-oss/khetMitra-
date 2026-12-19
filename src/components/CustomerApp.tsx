@@ -215,9 +215,13 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
   const handleRedeemGift = async (unlockedGiftId: string) => {
     setRedeemingGiftId(unlockedGiftId);
     try {
+      const customerToken = localStorage.getItem('krishnova_customer_token') || '';
       const res = await fetch(`/api/customers/${customer.id}/redeem-gift`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(customerToken ? { Authorization: `Bearer ${customerToken}` } : {}),
+        },
         body: JSON.stringify({ giftId: unlockedGiftId }),
       });
       const data = await res.json();
@@ -240,9 +244,13 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
     e.preventDefault();
     setSavingProfile(true);
     try {
+      const customerToken = localStorage.getItem('krishnova_customer_token') || '';
       const res = await fetch(`/api/customers/${customer.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(customerToken ? { Authorization: `Bearer ${customerToken}` } : {}),
+        },
         body: JSON.stringify({
           fullName: fullNameInput.trim() || customer.fullName,
           village,
@@ -286,8 +294,8 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-0.5 border border-emerald-400/50 flex items-center justify-center shadow-sm shrink-0">
               <img
-                src="/src/assets/images/khetmitra_logo_1793553393710.jpg"
-                alt="KhetMitra Logo"
+                src="/src/assets/images/krishnova_logo_1797645069839.jpg"
+                alt="KrishNova Logo"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain rounded-lg"
               />
@@ -569,7 +577,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                       {customer.cardRevokedReason ||
                         (language === 'hi'
                           ? 'आपका QR पास, सदस्यता छूट व उपहार रिडेम्पशन अस्थायी रूप से बंद हैं। बहाल करने हेतु एडमिन सहायता से संपर्क करें।'
-                          : 'Your QR Pass, tier discount, and gift voucher redemptions are temporarily disabled. Contact KhetMitra Admin to restore access.')}
+                          : 'Your QR Pass, tier discount, and gift voucher redemptions are temporarily disabled. Contact KrishNova Admin to restore access.')}
                     </p>
                   </div>
                 </div>
@@ -764,7 +772,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                   ) : (
                     <div className="text-xs text-slate-200 bg-white/5 p-3 rounded-2xl border border-white/10">
                       {language === 'hi'
-                        ? 'आप खेतमित्र के सर्वोच्च प्लैटिनम VIP सदस्य हैं — 20% अधिकतम छूट व त्वरित प्राथमिकता सक्रिय है।'
+                        ? 'आप KrishNova के सर्वोच्च प्लैटिनम VIP सदस्य हैं — 20% अधिकतम छूट व त्वरित प्राथमिकता सक्रिय है।'
                         : 'You hold top Platinum VIP status with 20% maximum savings and priority dispatch.'}
                     </div>
                   )}
@@ -866,7 +874,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                       <h4 className="font-bold text-sm text-slate-900">
                         {language === 'hi' ? 'सदस्यता लाभ व छूट' : 'Your Tier Benefits'}
                       </h4>
-                      <p className="text-xs text-slate-500">{customer.tier} Mitra</p>
+                      <p className="text-xs text-slate-500">{customer.tier} Nova</p>
                     </div>
                   </div>
                   <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs tabular-nums">
@@ -1840,7 +1848,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
 
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                {customer.tier} MITRA PASS
+                {customer.tier} NOVA PASS
               </span>
               <h3 className="text-lg font-extrabold text-slate-900 mt-0.5">{customer.fullName}</h3>
               <p className="font-mono text-xs text-slate-600 font-bold">{customer.membershipId}</p>
@@ -1894,7 +1902,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                 </div>
                 <div className="text-left">
                   <h3 className="font-black text-lg sm:text-xl text-slate-900 leading-none">
-                    Khet<span className="text-emerald-700">Mitra</span>
+                    Krish<span className="text-emerald-700">Nova</span>
                   </h3>
                   <p className="text-[11px] text-emerald-800 font-bold">
                     {t('brand.tagline')}

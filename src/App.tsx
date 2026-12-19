@@ -45,6 +45,7 @@ import { OfflineIndicator } from './components/OfflineIndicator.tsx';
 import { SupportWidget } from './components/SupportWidget.tsx';
 import { AiKisanAssistantModal } from './components/AiKisanAssistantModal.tsx';
 import { MachineryVisual } from './components/MachineryVisual.tsx';
+import { LegalModal, LegalTab } from './components/LegalModal.tsx';
 import {
   savePartnerProfileForLogin,
   saveOperatorProfileForLogin,
@@ -85,6 +86,10 @@ function AppContent() {
   const [isBuyerAuthOpen, setIsBuyerAuthOpen] = useState(false);
   const [isAiAssistantOpen, setIsAiAssistantOpen] = useState(false);
   const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
+  const [legalModal, setLegalModal] = useState<{ isOpen: boolean; tab: LegalTab }>({
+    isOpen: false,
+    tab: 'privacy',
+  });
   const [fairPriceInitialTab, setFairPriceInitialTab] = useState<
     'marketplace' | 'sell' | 'buyer'
   >('marketplace');
@@ -110,11 +115,11 @@ function AppContent() {
 
   const loadInitialData = async () => {
     try {
-      const adminToken = localStorage.getItem('khetmitra_admin_token') || '';
-      const customerToken = localStorage.getItem('khetmitra_customer_token') || '';
-      const partnerToken = localStorage.getItem('khetmitra_partner_token') || '';
-      const operatorToken = localStorage.getItem('khetmitra_operator_token') || '';
-      const buyerToken = localStorage.getItem('khetmitra_buyer_token') || '';
+      const adminToken = localStorage.getItem('krishnova_admin_token') || '';
+      const customerToken = localStorage.getItem('krishnova_customer_token') || '';
+      const partnerToken = localStorage.getItem('krishnova_partner_token') || '';
+      const operatorToken = localStorage.getItem('krishnova_operator_token') || '';
+      const buyerToken = localStorage.getItem('krishnova_buyer_token') || '';
 
       const [tiersRes, srvRes, adminSessRes, custSessRes, partnerSessRes, opSessRes, buyerSessRes] =
         await Promise.all([
@@ -143,14 +148,14 @@ function AppContent() {
       if (tiersData.success) {
         setTiers(tiersData.tiers);
         try {
-          localStorage.setItem('khetmitra_cached_tiers', JSON.stringify(tiersData.tiers));
+          localStorage.setItem('krishnova_cached_tiers', JSON.stringify(tiersData.tiers));
         } catch {}
       }
 
       if (srvData.success && Array.isArray(srvData.services)) {
         setServices(srvData.services);
         try {
-          localStorage.setItem('khetmitra_cached_services', JSON.stringify(srvData.services));
+          localStorage.setItem('krishnova_cached_services', JSON.stringify(srvData.services));
         } catch {}
       }
 
@@ -159,7 +164,7 @@ function AppContent() {
         if (adminSession.success && adminSession.role === 'admin') {
           setIsAdminLoggedIn(true);
         } else {
-          localStorage.removeItem('khetmitra_admin_token');
+          localStorage.removeItem('krishnova_admin_token');
           setIsAdminLoggedIn(false);
         }
       }
@@ -169,11 +174,11 @@ function AppContent() {
         if (custSession.success && custSession.role === 'customer' && custSession.customer) {
           setActiveCustomer(custSession.customer);
           try {
-            localStorage.setItem('khetmitra_cached_active_customer', JSON.stringify(custSession.customer));
+            localStorage.setItem('krishnova_cached_active_customer', JSON.stringify(custSession.customer));
           } catch {}
         } else {
-          localStorage.removeItem('khetmitra_customer_token');
-          localStorage.removeItem('khetmitra_cached_active_customer');
+          localStorage.removeItem('krishnova_customer_token');
+          localStorage.removeItem('krishnova_cached_active_customer');
           setActiveCustomer(null);
         }
       } else {
@@ -185,7 +190,7 @@ function AppContent() {
         if (partnerSession.success && partnerSession.role === 'partner' && partnerSession.partner) {
           setActivePartner(partnerSession.partner);
         } else {
-          localStorage.removeItem('khetmitra_partner_token');
+          localStorage.removeItem('krishnova_partner_token');
           setActivePartner(null);
         }
       }
@@ -195,7 +200,7 @@ function AppContent() {
         if (opSession.success && opSession.role === 'operator' && opSession.operator) {
           setActiveOperator(opSession.operator);
         } else {
-          localStorage.removeItem('khetmitra_operator_token');
+          localStorage.removeItem('krishnova_operator_token');
           setActiveOperator(null);
         }
       }
@@ -205,20 +210,20 @@ function AppContent() {
         if (buyerSession.success && buyerSession.role === 'buyer' && buyerSession.buyer) {
           setActiveBuyer(buyerSession.buyer);
         } else {
-          localStorage.removeItem('khetmitra_buyer_token');
+          localStorage.removeItem('krishnova_buyer_token');
           setActiveBuyer(null);
         }
       }
     } catch {
       try {
-        const cachedTiersStr = localStorage.getItem('khetmitra_cached_tiers');
+        const cachedTiersStr = localStorage.getItem('krishnova_cached_tiers');
         if (cachedTiersStr) setTiers(JSON.parse(cachedTiersStr));
 
-        const cachedSrvStr = localStorage.getItem('khetmitra_cached_services');
+        const cachedSrvStr = localStorage.getItem('krishnova_cached_services');
         if (cachedSrvStr) setServices(JSON.parse(cachedSrvStr));
 
-        const customerToken = localStorage.getItem('khetmitra_customer_token');
-        const cachedActiveCust = localStorage.getItem('khetmitra_cached_active_customer');
+        const customerToken = localStorage.getItem('krishnova_customer_token');
+        const cachedActiveCust = localStorage.getItem('krishnova_cached_active_customer');
         if (customerToken && cachedActiveCust) {
           setActiveCustomer(JSON.parse(cachedActiveCust));
         }
@@ -234,20 +239,23 @@ function AppContent() {
 
   const fetchCustomerBookings = async (customerId: string) => {
     try {
-      const res = await fetch(`/api/bookings?customerId=${customerId}`);
+      const customerToken = localStorage.getItem('krishnova_customer_token') || '';
+      const res = await fetch(`/api/bookings?customerId=${encodeURIComponent(customerId)}`, {
+        headers: customerToken ? { Authorization: `Bearer ${customerToken}` } : {},
+      });
       const data = await res.json();
       if (data.success) {
         setCustomerBookings(data.bookings);
         try {
           localStorage.setItem(
-            `khetmitra_cached_bookings_${customerId}`,
+            `krishnova_cached_bookings_${customerId}`,
             JSON.stringify(data.bookings)
           );
         } catch {}
       }
     } catch {
       try {
-        const cached = localStorage.getItem(`khetmitra_cached_bookings_${customerId}`);
+        const cached = localStorage.getItem(`krishnova_cached_bookings_${customerId}`);
         if (cached) setCustomerBookings(JSON.parse(cached));
       } catch {}
     }
@@ -297,7 +305,7 @@ function AppContent() {
 
   const handleAdminAuthenticated = (sessionToken?: string) => {
     if (sessionToken) {
-      localStorage.setItem('khetmitra_admin_token', sessionToken);
+      localStorage.setItem('krishnova_admin_token', sessionToken);
     }
     setIsAdminLoggedIn(true);
     setCurrentPortal('admin');
@@ -360,14 +368,14 @@ function AppContent() {
       {currentPortal === 'admin' && isAdminLoggedIn ? (
         <AdminDashboard
           onLogout={() => {
-            const adminToken = localStorage.getItem('khetmitra_admin_token');
+            const adminToken = localStorage.getItem('krishnova_admin_token');
             if (adminToken) {
               fetch('/api/auth/logout', {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${adminToken}` },
               }).catch(() => {});
             }
-            localStorage.removeItem('khetmitra_admin_token');
+            localStorage.removeItem('krishnova_admin_token');
             setIsAdminLoggedIn(false);
             setCurrentPortal('customer');
           }}
@@ -383,14 +391,14 @@ function AppContent() {
           onPartnerUpdate={(updated) => setActivePartner(updated)}
           onSwitchHome={() => setCurrentPortal('customer')}
           onLogout={() => {
-            const partnerToken = localStorage.getItem('khetmitra_partner_token');
+            const partnerToken = localStorage.getItem('krishnova_partner_token');
             if (partnerToken) {
               fetch('/api/auth/logout', {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${partnerToken}` },
               }).catch(() => {});
             }
-            localStorage.removeItem('khetmitra_partner_token');
+            localStorage.removeItem('krishnova_partner_token');
             setActivePartner(null);
             setCurrentPortal('customer');
           }}
@@ -401,14 +409,14 @@ function AppContent() {
           onOperatorUpdate={(updated) => setActiveOperator(updated)}
           onSwitchHome={() => setCurrentPortal('customer')}
           onLogout={() => {
-            const opToken = localStorage.getItem('khetmitra_operator_token');
+            const opToken = localStorage.getItem('krishnova_operator_token');
             if (opToken) {
               fetch('/api/auth/logout', {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${opToken}` },
               }).catch(() => {});
             }
-            localStorage.removeItem('khetmitra_operator_token');
+            localStorage.removeItem('krishnova_operator_token');
             setActiveOperator(null);
             setCurrentPortal('customer');
           }}
@@ -421,14 +429,14 @@ function AppContent() {
           onOpenFarmerAuth={() => setIsAuthModalOpen(true)}
           onOpenBuyerAuth={() => setIsBuyerAuthOpen(true)}
           onBuyerLogout={() => {
-            const buyerToken = localStorage.getItem('khetmitra_buyer_token');
+            const buyerToken = localStorage.getItem('krishnova_buyer_token');
             if (buyerToken) {
               fetch('/api/auth/logout', {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${buyerToken}` },
               }).catch(() => {});
             }
-            localStorage.removeItem('khetmitra_buyer_token');
+            localStorage.removeItem('krishnova_buyer_token');
             setActiveBuyer(null);
           }}
           onSwitchHome={() => setCurrentPortal('customer')}
@@ -441,16 +449,16 @@ function AppContent() {
           tiers={tiers}
           onRefreshData={handleRefreshAll}
           onLogout={() => {
-            const customerToken = localStorage.getItem('khetmitra_customer_token');
+            const customerToken = localStorage.getItem('krishnova_customer_token');
             if (customerToken) {
               fetch('/api/auth/logout', {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${customerToken}` },
               }).catch(() => {});
             }
-            localStorage.removeItem('khetmitra_customer_token');
-            localStorage.removeItem('khetmitra_cached_active_customer');
-            localStorage.removeItem('khetmitra_active_customer_id');
+            localStorage.removeItem('krishnova_customer_token');
+            localStorage.removeItem('krishnova_cached_active_customer');
+            localStorage.removeItem('krishnova_active_customer_id');
             setActiveCustomer(null);
           }}
           onOpenAuth={() => setIsAuthModalOpen(true)}
@@ -471,15 +479,15 @@ function AppContent() {
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-0.5 border border-emerald-400/50 flex items-center justify-center shrink-0">
                   <img
-                    src="/src/assets/images/khetmitra_logo_1793553393710.jpg"
-                    alt="KhetMitra Official Logo"
+                    src="/src/assets/images/krishnova_logo_1797645069839.jpg"
+                    alt="KrishNova Official Logo"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-contain rounded-lg"
                   />
                 </div>
                 <div className="min-w-0">
                   <span className="font-extrabold text-base sm:text-lg tracking-tight block leading-none truncate">
-                    Khet<span className="text-emerald-300">Mitra</span>
+                    Krish<span className="text-emerald-300">Nova</span>
                   </span>
                   <span className="text-[10px] text-emerald-100/80 hidden sm:block mt-0.5 truncate">
                     {t('brand.tagline')}
@@ -547,24 +555,19 @@ function AppContent() {
                 <div className="lg:col-span-7 space-y-4">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-bold text-emerald-200">
                     <Tractor className="w-3.5 h-3.5 text-amber-300" />
-                    <span>
-                      {language === 'hi'
-                        ? 'बिहार व संपूर्ण भारत किसान सेवा पोर्टल'
-                        : 'Digital Agricultural Machinery & Membership'}
-                    </span>
+                    <span>Innovation That Grows With Farmers.</span>
                   </div>
 
                   <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
-                    {language === 'hi'
-                      ? 'हर किसान का साथी, हर कृषि सेवा में सीधी बचत'
-                      : 'Book Farming Machinery Online & Save Up to 20%'}
+                    Transforming Agriculture through Technology
                   </h1>
 
-                  <p className="text-xs sm:text-base text-emerald-100/90 max-w-xl leading-relaxed">
-                    {language === 'hi'
-                      ? 'ट्रैक्टर, रोटावेटर, थ्रेशर और हार्वेस्टर तुरंत बुक करें। अपना डिजिटल QR पास पाएं और हर सत्यापित काम पर स्वतः श्रेणी अपग्रेड प्राप्त करें।'
-                      : 'Schedule Tractors, Rotavators, Threshers & Harvesters at standard or custom rates. Get your digital QR farmer card with automatic tier discounts.'}
-                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs sm:text-sm text-emerald-100/95 max-w-xl leading-relaxed font-semibold">
+                    <div>🚜 Smart Machinery Rentals</div>
+                    <div>🌾 Digital Farmer Marketplace</div>
+                    <div>🤖 AI-Powered Farming Solutions</div>
+                    <div>🇮🇳 Building a Smarter Agricultural Future</div>
+                  </div>
 
                   <div className="flex flex-wrap items-stretch sm:items-center gap-2.5 pt-2">
                     <button
@@ -743,6 +746,36 @@ function AppContent() {
                 ))}
               </div>
             </section>
+
+            {/* Legal Footer */}
+            <footer className="mt-6 pt-5 pb-6 border-t border-slate-300/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                <span className="font-semibold">
+                  © {new Date().getFullYear()} KrishNova •{' '}
+                  {language === 'hi'
+                    ? 'किसानों के साथ बढ़ने वाला नवाचार'
+                    : 'Innovation That Grows With Farmers.'}
+                </span>
+              </div>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setLegalModal({ isOpen: true, tab: 'privacy' })}
+                  className="font-bold text-emerald-800 hover:underline cursor-pointer"
+                >
+                  {language === 'hi' ? 'गोपनीयता नीति' : 'Privacy Policy'}
+                </button>
+                <span className="text-slate-400">•</span>
+                <button
+                  type="button"
+                  onClick={() => setLegalModal({ isOpen: true, tab: 'terms' })}
+                  className="font-bold text-emerald-800 hover:underline cursor-pointer"
+                >
+                  {language === 'hi' ? 'नियम व शर्तें' : 'Terms & Conditions'}
+                </button>
+              </div>
+            </footer>
           </main>
         </div>
       )}
@@ -753,9 +786,9 @@ function AppContent() {
         onClose={() => setIsAuthModalOpen(false)}
         onAuthSuccess={(cust, sessionToken) => {
           if (sessionToken) {
-            localStorage.setItem('khetmitra_customer_token', sessionToken);
+            localStorage.setItem('krishnova_customer_token', sessionToken);
           }
-          localStorage.setItem('khetmitra_cached_active_customer', JSON.stringify(cust));
+          localStorage.setItem('krishnova_cached_active_customer', JSON.stringify(cust));
           setActiveCustomer(cust);
           setCurrentPortal('customer');
         }}
@@ -774,7 +807,7 @@ function AppContent() {
         isOpen={isPartnerAuthOpen}
         onClose={() => setIsPartnerAuthOpen(false)}
         onAuthSuccess={(partner, sessionToken) => {
-          localStorage.setItem('khetmitra_partner_token', sessionToken);
+          localStorage.setItem('krishnova_partner_token', sessionToken);
           savePartnerProfileForLogin(partner);
           syncFleetToCloud(sessionToken).catch(() => {});
           setActivePartner(partner);
@@ -788,7 +821,7 @@ function AppContent() {
         isOpen={isOperatorAuthOpen}
         onClose={() => setIsOperatorAuthOpen(false)}
         onAuthSuccess={(operator, sessionToken) => {
-          localStorage.setItem('khetmitra_operator_token', sessionToken);
+          localStorage.setItem('krishnova_operator_token', sessionToken);
           saveOperatorProfileForLogin(operator);
           setActiveOperator(operator);
           setCurrentPortal('operator');
@@ -801,7 +834,7 @@ function AppContent() {
         isOpen={isBuyerAuthOpen}
         onClose={() => setIsBuyerAuthOpen(false)}
         onAuthSuccess={(buyer, sessionToken) => {
-          localStorage.setItem('khetmitra_buyer_token', sessionToken);
+          localStorage.setItem('krishnova_buyer_token', sessionToken);
           setActiveBuyer(buyer);
           setFairPriceInitialTab('marketplace');
           setCurrentPortal('fairprice');
@@ -846,6 +879,11 @@ function AppContent() {
           }
         }}
         onOpenFairPrice={() => handleOpenFairPricePortal('marketplace')}
+      />
+      <LegalModal
+        isOpen={legalModal.isOpen}
+        initialTab={legalModal.tab}
+        onClose={() => setLegalModal((prev) => ({ ...prev, isOpen: false }))}
       />
     </div>
   );

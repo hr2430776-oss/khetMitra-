@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useLanguage } from '../context/LanguageContext.tsx';
+import { SupportContact } from '../types.ts';
 import {
   Headset,
   Phone,
@@ -11,12 +12,13 @@ import {
   User,
 } from 'lucide-react';
 
-const SUPPORT_NAME = 'Harshraj';
-const SUPPORT_NAME_HI = 'हर्षराज';
-const SUPPORT_MOBILE = '9321886560';
-const SUPPORT_TEL = '+919321886560';
-const SUPPORT_WHATSAPP_NUMBER = '919321886560';
-const SUPPORT_EMAIL = 'hr2430776@gmail.com';
+const DEFAULT_SUPPORT_CONTACT: SupportContact = {
+  name: 'Harshraj',
+  nameHindi: 'हर्षराज',
+  mobile: '9321886560',
+  whatsappNumber: '919321886560',
+  email: 'hr2430776@gmail.com',
+};
 
 interface SupportWidgetProps {
   prefillName?: string;
@@ -30,18 +32,34 @@ export const SupportWidget: React.FC<SupportWidgetProps> = ({
   const { language } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const [copiedField, setCopiedField] = useState<'phone' | 'email' | null>(null);
-  const [senderName, setSenderName] = useState(prefillName);
-  const [senderMobile, setSenderMobile] = useState(prefillMobile);
-  const [message, setMessage] = useState('');
+  const [contact, setContact] = useState<SupportContact>(DEFAULT_SUPPORT_CONTACT);
 
-  // Sync active signed-in user's name and mobile when session changes
-  useEffect(() => {
-    setSenderName(prefillName);
-  }, [prefillName]);
+  const loadSupportContact = useCallback(async () => {
+    try {
+      const res = await fetch('/api/support-contact');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.success && data.supportContact) {
+        setContact(data.supportContact);
+      }
+    } catch {
+      // Keep default fallback when offline
+    }
+  }, []);
 
   useEffect(() => {
-    setSenderMobile(prefillMobile);
-  }, [prefillMobile]);
+    loadSupportContact();
+    const handleUpdated = (event: Event) => {
+      const custom = event as CustomEvent<SupportContact>;
+      if (custom.detail) {
+        setContact(custom.detail);
+      } else {
+        loadSupportContact();
+      }
+    };
+    window.addEventListener('krishnova-support-contact-updated', handleUpdated);
+    return () => window.removeEventListener('krishnova-support-contact-updated', handleUpdated);
+  }, [loadSupportContact]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -69,13 +87,17 @@ export const SupportWidget: React.FC<SupportWidgetProps> = ({
     }
   };
 
+  const telHref = contact.mobile.length === 10 ? `+91${contact.mobile}` : `+${contact.mobile}`;
+  const formattedMobile =
+    contact.mobile.length === 10 ? `+91 ${contact.mobile}` : `+${contact.mobile}`;
+
   const { whatsappHref, mailtoHref } = useMemo(() => {
-    const cleanName = senderName.trim();
-    const cleanMobile = senderMobile.trim();
-    const cleanMessage = message.trim();
+    const cleanName = prefillName.trim();
+    const cleanMobile = prefillMobile.trim();
+    const contactName = language === 'hi' ? contact.nameHindi || contact.name : contact.name;
 
     const greeting =
-      language === 'hi' ? 'नमस्ते हर्षराज जी,' : 'Hello Harshraj,';
+      language === 'hi' ? `नमस्ते ${contactName} जी,` : `Hello ${contactName},`;
     const lines = [
       greeting,
       cleanName
@@ -84,27 +106,25 @@ export const SupportWidget: React.FC<SupportWidgetProps> = ({
       cleanMobile
         ? `${language === 'hi' ? 'मोबाइल' : 'Mobile'}: ${cleanMobile}`
         : '',
-      cleanMessage
-        ? `${language === 'hi' ? 'संदेश' : 'Message'}: ${cleanMessage}`
-        : language === 'hi'
-          ? 'मुझे KhetMitra से जुड़ी सहायता चाहिए।'
-          : 'I need support with KhetMitra.',
+      language === 'hi'
+        ? 'मुझे KrishNova से जुड़ी सहायता चाहिए।'
+        : 'I need support with KrishNova.',
     ].filter(Boolean);
 
     const composedBody = lines.join('\n');
     const subjectBase =
-      language === 'hi' ? 'KhetMitra सहायता अनुरोध' : 'KhetMitra Support Request';
+      language === 'hi' ? 'KrishNova सहायता अनुरोध' : 'KrishNova Support Request';
     const emailSubject = cleanName ? `${subjectBase} - ${cleanName}` : subjectBase;
 
     return {
-      whatsappHref: `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(
+      whatsappHref: `https://wa.me/${contact.whatsappNumber}?text=${encodeURIComponent(
         composedBody
       )}`,
-      mailtoHref: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
+      mailtoHref: `mailto:${contact.email}?subject=${encodeURIComponent(
         emailSubject
       )}&body=${encodeURIComponent(composedBody)}`,
     };
-  }, [senderName, senderMobile, message, language]);
+  }, [prefillName, prefillMobile, language, contact]);
 
   return (
     <>
@@ -114,9 +134,10 @@ export const SupportWidget: React.FC<SupportWidgetProps> = ({
           type="button"
           onClick={() => {
             setCopiedField(null);
+            loadSupportContact();
             setIsOpen(true);
           }}
-          aria-label={language === 'hi' ? 'हर्षराज सहायता खोलें' : 'Open Support'}
+          aria-label={language === 'hi' ? 'सहायता खोलें' : 'Open Support'}
           className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-40 no-print min-h-[48px] px-4 py-2.5 rounded-2xl bg-emerald-900 hover:bg-emerald-800 text-white font-extrabold text-sm shadow-2xl shadow-emerald-950/35 border border-emerald-400/40 flex items-center gap-2.5 cursor-pointer transition active:scale-95"
         >
           <Headset className="w-5 h-5 text-amber-300 shrink-0" />
@@ -149,12 +170,12 @@ export const SupportWidget: React.FC<SupportWidgetProps> = ({
                     id="support-dialog-title"
                     className="font-black text-base sm:text-lg leading-tight truncate"
                   >
-                    {language === 'hi' ? 'KhetMitra सहायता केंद्र' : 'KhetMitra Support'}
+                    {language === 'hi' ? 'KrishNova सहायता केंद्र' : 'KrishNova Support'}
                   </h2>
                   <p className="text-xs text-emerald-100/90 mt-0.5 truncate">
                     {language === 'hi'
-                      ? `${SUPPORT_NAME_HI} से सीधा संपर्क`
-                      : `Direct help from ${SUPPORT_NAME}`}
+                      ? `${contact.nameHindi || contact.name} से सीधा संपर्क`
+                      : `Direct help from ${contact.name}`}
                   </p>
                 </div>
               </div>
@@ -182,7 +203,11 @@ export const SupportWidget: React.FC<SupportWidgetProps> = ({
                       {language === 'hi' ? 'सहायता प्रमुख' : 'Support Contact'}
                     </p>
                     <p className="text-base font-black text-slate-900 leading-tight">
-                      {language === 'hi' ? `${SUPPORT_NAME} (${SUPPORT_NAME_HI})` : SUPPORT_NAME}
+                      {language === 'hi'
+                        ? contact.nameHindi && contact.nameHindi !== contact.name
+                          ? `${contact.name} (${contact.nameHindi})`
+                          : contact.name
+                        : contact.name}
                     </p>
                   </div>
                 </div>
@@ -194,12 +219,12 @@ export const SupportWidget: React.FC<SupportWidgetProps> = ({
                       {language === 'hi' ? 'मोबाइल / WhatsApp' : 'Mobile / WhatsApp'}
                     </p>
                     <p className="text-sm sm:text-base font-black text-slate-900 tabular-nums">
-                      +91 {SUPPORT_MOBILE}
+                      {formattedMobile}
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleCopy('phone', SUPPORT_MOBILE)}
+                    onClick={() => handleCopy('phone', contact.mobile)}
                     aria-label={language === 'hi' ? 'मोबाइल नंबर कॉपी करें' : 'Copy mobile number'}
                     className="min-w-[44px] min-h-[44px] px-3 rounded-xl neu-btn text-xs font-bold text-emerald-800 flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
@@ -224,12 +249,12 @@ export const SupportWidget: React.FC<SupportWidgetProps> = ({
                       {language === 'hi' ? 'ईमेल पता' : 'Email Address'}
                     </p>
                     <p className="text-xs sm:text-sm font-extrabold text-slate-800 break-all">
-                      {SUPPORT_EMAIL}
+                      {contact.email}
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleCopy('email', SUPPORT_EMAIL)}
+                    onClick={() => handleCopy('email', contact.email)}
                     aria-label={language === 'hi' ? 'ईमेल कॉपी करें' : 'Copy email address'}
                     className="min-w-[44px] min-h-[44px] px-3 rounded-xl neu-btn text-xs font-bold text-emerald-800 flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
@@ -251,14 +276,14 @@ export const SupportWidget: React.FC<SupportWidgetProps> = ({
               {/* Direct Call, WhatsApp, and Email Actions */}
               <div className="space-y-2.5">
                 <a
-                  href={`tel:${SUPPORT_TEL}`}
+                  href={`tel:${telHref}`}
                   className="min-h-[48px] w-full rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/20 transition"
                 >
                   <Phone className="w-4 h-4" />
                   <span>
                     {language === 'hi'
-                      ? `${SUPPORT_NAME_HI} को कॉल करें`
-                      : `Call ${SUPPORT_NAME}`}
+                      ? `${contact.nameHindi || contact.name} को कॉल करें`
+                      : `Call ${contact.name}`}
                   </span>
                 </a>
 
@@ -280,73 +305,6 @@ export const SupportWidget: React.FC<SupportWidgetProps> = ({
                     <Mail className="w-4 h-4" />
                     <span>{language === 'hi' ? 'ईमेल भेजें' : 'Email'}</span>
                   </a>
-                </div>
-              </div>
-
-              {/* Optional Name, Mobile & Message Pre-fill Fields */}
-              <div className="neu-card-sm rounded-2xl p-3.5 space-y-3">
-                <p className="text-xs font-extrabold text-slate-700">
-                  {language === 'hi'
-                    ? 'वैकल्पिक: WhatsApp या ईमेल के लिए अपना संदेश लिखें'
-                    : 'Optional: Add your details for WhatsApp or Email'}
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label
-                      htmlFor="support-sender-name"
-                      className="block text-[11px] font-bold text-slate-600 mb-1"
-                    >
-                      {language === 'hi' ? 'आपका नाम' : 'Your Name'}
-                    </label>
-                    <input
-                      id="support-sender-name"
-                      type="text"
-                      value={senderName}
-                      onChange={(e) => setSenderName(e.target.value)}
-                      placeholder={language === 'hi' ? 'पूरा नाम' : 'Full name'}
-                      className="w-full rounded-xl neu-inset px-3 py-2.5 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="support-sender-mobile"
-                      className="block text-[11px] font-bold text-slate-600 mb-1"
-                    >
-                      {language === 'hi' ? 'मोबाइल नंबर' : 'Mobile Number'}
-                    </label>
-                    <input
-                      id="support-sender-mobile"
-                      type="tel"
-                      inputMode="numeric"
-                      value={senderMobile}
-                      onChange={(e) => setSenderMobile(e.target.value)}
-                      placeholder="10-digit mobile"
-                      className="w-full rounded-xl neu-inset px-3 py-2.5 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="support-message"
-                    className="block text-[11px] font-bold text-slate-600 mb-1"
-                  >
-                    {language === 'hi' ? 'संदेश' : 'Message'}
-                  </label>
-                  <textarea
-                    id="support-message"
-                    rows={3}
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder={
-                      language === 'hi'
-                        ? 'अपना प्रश्न या समस्या यहाँ लिखें...'
-                        : 'Write your question or request...'
-                    }
-                    className="w-full rounded-xl neu-inset px-3 py-2.5 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 resize-none focus:outline-none focus:ring-2 focus:ring-emerald-600"
-                  />
                 </div>
               </div>
             </div>

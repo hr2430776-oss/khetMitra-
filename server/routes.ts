@@ -10,8 +10,36 @@ import {
   resetKisanConversation,
 } from './aiAssistant.ts';
 import { broadcastBookingTracking } from './trackingWs.ts';
+import {
+  canAccessBooking,
+  createRateLimiter,
+  isSafeImageUrl,
+  isValidLatitude,
+  isValidLongitude,
+} from './security.ts';
 
 export const apiRouter = Router();
+
+const authRateLimiter = createRateLimiter({
+  name: 'auth',
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 25,
+  message: 'Too many authentication attempts. Please try again later.',
+});
+
+const otpRateLimiter = createRateLimiter({
+  name: 'otp',
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 10,
+  message: 'Too many OTP requests. Please wait before requesting another code.',
+});
+
+const bookingRateLimiter = createRateLimiter({
+  name: 'booking',
+  windowMs: 10 * 60 * 1000,
+  maxRequests: 20,
+  message: 'Too many booking submissions. Please wait a few minutes.',
+});
 
 // --- SERVICES CATALOG & CUSTOM PRICING ---
 apiRouter.get('/services', (_req, res) => {
@@ -47,7 +75,7 @@ apiRouter.post('/services', (req, res) => {
   const newService = db.addService({
     title: String(title).trim(),
     titleHindi: String(titleHindi || title).trim(),
-    description: description ? String(description).trim() : `Professional ${title} service by KhetMitra fleet`,
+    description: description ? String(description).trim() : `Professional ${title} service by KrishNova fleet`,
     descriptionHindi: descriptionHindi ? String(descriptionHindi).trim() : `${title} कृषि सेवा`,
     unit: cleanUnit,
     unitHindi: unitHindi ? String(unitHindi).trim() : cleanUnit,
@@ -80,8 +108,61 @@ apiRouter.put('/services/:id/price', (req, res) => {
 });
 
 // --- REAL SMS GATEWAY DISPATCHER (Fast2SMS or Twilio when configured) ---
-async function dispatchRealSmsOtp(cleanMobile: string, otp: string): Promise<'sms' | 'in-app'> {
-  const fast2smsKey = process.env.FAST2SMS_API_KEY;
+interface SmsDispatchResult {
+  deliveryChannel: 'sms' | 'in-app';
+  smsConfigured: boolean;
+  smsFallbackReason?: 'not_configured' | 'delivery_failed';
+}
+
+interface SmsDiagnostic {
+  provider: 'fast2sms' | 'twilio' | 'none';
+  ok: boolean;
+  error?: string;
+  checkedAt: string;
+}
+
+let lastSmsDiagnostic: SmsDiagnostic | null = null;
+
+function sanitizeSmsError(raw: unknown): string {
+  const str = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.join(' ') : String(raw || '');
+  return str.replace(/\b\d{6}\b/g, '***').slice(0, 180);
+}
+
+function getConfiguredSmsProvider(): 'fast2sms' | 'twilio' | 'none' {
+  if ((process.env.FAST2SMS_API_KEY || '').trim()) return 'fast2sms';
+  if (
+    (process.env.TWILIO_ACCOUNT_SID || '').trim() &&
+    (process.env.TWILIO_AUTH_TOKEN || '').trim() &&
+    (process.env.TWILIO_FROM_NUMBER || '').trim()
+  ) {
+    return 'twilio';
+  }
+  return 'none';
+}
+
+async function dispatchRealSmsOtp(cleanMobile: string, otp: string): Promise<SmsDispatchResult> {
+  const fast2smsKey = (process.env.FAST2SMS_API_KEY || '').trim();
+  const twSid = (process.env.TWILIO_ACCOUNT_SID || '').trim();
+  const twToken = (process.env.TWILIO_AUTH_TOKEN || '').trim();
+  const twFrom = (process.env.TWILIO_FROM_NUMBER || '').trim();
+  const smsConfigured = Boolean(fast2smsKey || (twSid && twToken && twFrom));
+
+  if (!smsConfigured) {
+    lastSmsDiagnostic = {
+      provider: 'none',
+      ok: false,
+      error: 'No SMS gateway secrets configured (set FAST2SMS_API_KEY or Twilio credentials).',
+      checkedAt: new Date().toISOString(),
+    };
+    return {
+      deliveryChannel: 'in-app',
+      smsConfigured: false,
+      smsFallbackReason: 'not_configured',
+    };
+  }
+
+  let failureNote = '';
+
   if (fast2smsKey) {
     try {
       const response = await fetch('https://www.fast2sms.com/dev/bulkV2', {
@@ -96,21 +177,29 @@ async function dispatchRealSmsOtp(cleanMobile: string, otp: string): Promise<'sm
           numbers: cleanMobile,
         }),
       });
-      if (response.ok) return 'sms';
+      const body = (await response.json().catch(() => null)) as { return?: boolean; message?: unknown } | null;
+      if (response.ok && body?.return !== false) {
+        lastSmsDiagnostic = {
+          provider: 'fast2sms',
+          ok: true,
+          checkedAt: new Date().toISOString(),
+        };
+        return { deliveryChannel: 'sms', smsConfigured: true };
+      }
+      failureNote = `Fast2SMS HTTP ${response.status}: ${sanitizeSmsError(body?.message || 'Rejected')}`;
+      console.error('Fast2SMS rejected OTP request:', failureNote);
     } catch (err) {
-      console.error('Fast2SMS delivery error:', err);
+      failureNote = `Fast2SMS network error: ${sanitizeSmsError(err instanceof Error ? err.message : err)}`;
+      console.error('Fast2SMS delivery error:', failureNote);
     }
   }
 
-  const twSid = process.env.TWILIO_ACCOUNT_SID;
-  const twToken = process.env.TWILIO_AUTH_TOKEN;
-  const twFrom = process.env.TWILIO_FROM_NUMBER;
   if (twSid && twToken && twFrom) {
     try {
       const params = new URLSearchParams({
         To: `+91${cleanMobile}`,
         From: twFrom,
-        Body: `Your KhetMitra login verification code is ${otp}. Valid for 5 minutes.`,
+        Body: `Your KrishNova login verification code is ${otp}. Valid for 5 minutes.`,
       });
       const response = await fetch(
         `https://api.twilio.com/2010-04-01/Accounts/${twSid}/Messages.json`,
@@ -123,13 +212,35 @@ async function dispatchRealSmsOtp(cleanMobile: string, otp: string): Promise<'sm
           body: params.toString(),
         }
       );
-      if (response.ok) return 'sms';
+      if (response.ok) {
+        lastSmsDiagnostic = {
+          provider: 'twilio',
+          ok: true,
+          checkedAt: new Date().toISOString(),
+        };
+        return { deliveryChannel: 'sms', smsConfigured: true };
+      }
+      const errBody = await response.text().catch(() => '');
+      failureNote = `Twilio HTTP ${response.status}: ${sanitizeSmsError(errBody)}`;
+      console.error('Twilio rejected OTP request:', failureNote);
     } catch (err) {
-      console.error('Twilio SMS delivery error:', err);
+      failureNote = `Twilio network error: ${sanitizeSmsError(err instanceof Error ? err.message : err)}`;
+      console.error('Twilio SMS delivery error:', failureNote);
     }
   }
 
-  return 'in-app';
+  lastSmsDiagnostic = {
+    provider: getConfiguredSmsProvider(),
+    ok: false,
+    error: failureNote || 'SMS provider rejected the delivery request.',
+    checkedAt: new Date().toISOString(),
+  };
+
+  return {
+    deliveryChannel: 'in-app',
+    smsConfigured: true,
+    smsFallbackReason: 'delivery_failed',
+  };
 }
 
 function isValidIndianMobile(mobile: string): boolean {
@@ -145,7 +256,7 @@ function extractBearerToken(reqHeader?: string): string {
 }
 
 // --- AUTH: OTP FIRST, THEN REGISTRATION ---
-apiRouter.post('/auth/login', (req, res) => {
+apiRouter.post('/auth/login', authRateLimiter, (req, res) => {
   const { mobile, password } = req.body;
   if (!mobile || !password) {
     return res.status(400).json({ success: false, message: 'Mobile number and password are required' });
@@ -185,7 +296,7 @@ apiRouter.post('/auth/login', (req, res) => {
   });
 });
 
-apiRouter.post('/auth/send-otp', async (req, res) => {
+apiRouter.post('/auth/send-otp', otpRateLimiter, async (req, res) => {
   const { mobile } = req.body;
   if (!mobile || typeof mobile !== 'string') {
     return res.status(400).json({ success: false, message: 'Mobile number is required' });
@@ -210,22 +321,29 @@ apiRouter.post('/auth/send-otp', async (req, res) => {
 
   const otp = db.createOtp(cleanMobile);
   const existingCustomer = db.getCustomerByMobile(cleanMobile);
-  const deliveryChannel = await dispatchRealSmsOtp(cleanMobile, otp);
+  const smsResult = await dispatchRealSmsOtp(cleanMobile, otp);
+  const isProd = process.env.NODE_ENV === 'production';
 
   return res.json({
     success: true,
-    deliveryChannel,
+    deliveryChannel: smsResult.deliveryChannel,
+    smsConfigured: smsResult.smsConfigured,
+    ...(smsResult.smsFallbackReason ? { smsFallbackReason: smsResult.smsFallbackReason } : {}),
     expiresInSeconds: 300,
     message:
-      deliveryChannel === 'sms'
+      smsResult.deliveryChannel === 'sms'
         ? `6-digit OTP sent via SMS to +91 ${cleanMobile}`
+        : smsResult.smsFallbackReason === 'delivery_failed'
+        ? `SMS gateway could not deliver OTP to +91 ${cleanMobile}. Please check provider credentials/balance or contact Admin.`
+        : isProd
+        ? `Live SMS gateway is not configured yet. Admin can share the active OTP from Admin Panel → Deploy → Pending OTPs, or add FAST2SMS_API_KEY / Twilio secrets.`
         : `6-digit OTP generated for +91 ${cleanMobile}`,
-    ...(deliveryChannel === 'in-app' ? { otp } : {}),
+    ...(smsResult.deliveryChannel === 'in-app' && !isProd ? { otp } : {}),
     isRegistered: !!existingCustomer,
   });
 });
 
-apiRouter.post('/auth/verify-otp', (req, res) => {
+apiRouter.post('/auth/verify-otp', authRateLimiter, (req, res) => {
   const { mobile, otp } = req.body;
   if (!mobile || !otp) {
     return res.status(400).json({ success: false, message: 'Mobile and 6-digit OTP are required' });
@@ -274,7 +392,7 @@ apiRouter.post('/auth/verify-otp', (req, res) => {
   });
 });
 
-apiRouter.post('/auth/reset-password', (req, res) => {
+apiRouter.post('/auth/reset-password', authRateLimiter, (req, res) => {
   const { mobile, otp, newPassword } = req.body;
   const cleanMobile = String(mobile || '').replace(/\D/g, '');
   const cleanOtp = String(otp || '').replace(/\D/g, '');
@@ -311,7 +429,7 @@ apiRouter.post('/auth/reset-password', (req, res) => {
   });
 });
 
-apiRouter.post('/auth/register', (req, res) => {
+apiRouter.post('/auth/register', authRateLimiter, (req, res) => {
   const {
     fullName,
     mobile,
@@ -382,8 +500,32 @@ apiRouter.post('/auth/register', (req, res) => {
   });
 });
 
+// One-time admin initialization (automatically disabled once env var or stored hash exists)
+apiRouter.get('/auth/admin-setup-status', (_req, res) => {
+  return res.json({ success: true, configured: db.isAdminConfigured() });
+});
+
+apiRouter.post('/auth/admin-setup', authRateLimiter, (req, res) => {
+  const { email, password } = req.body || {};
+  const result = db.setupInitialAdmin(String(email || ''), String(password || ''));
+  if (!result.success) {
+    return res.status(403).json(result);
+  }
+  const sessionToken = db.createSession({ role: 'admin', email: result.admin!.email });
+  return res.status(201).json({
+    success: true,
+    role: 'admin',
+    sessionToken,
+    user: {
+      name: result.admin!.name,
+      email: result.admin!.email,
+      role: 'Admin',
+    },
+  });
+});
+
 // Admin login
-apiRouter.post('/auth/admin-login', (req, res) => {
+apiRouter.post('/auth/admin-login', authRateLimiter, (req, res) => {
   const { email, password } = req.body;
   const adminUser = db.verifyAdminCredentials(email, password);
   if (adminUser) {
@@ -414,14 +556,14 @@ apiRouter.get('/admin/pending-otps', (req, res) => {
     return res.status(401).json({ success: false, message: 'Admin authentication required' });
   }
 
-  const smsConfigured = Boolean(
-    process.env.FAST2SMS_API_KEY ||
-      (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER)
-  );
+  const smsProvider = getConfiguredSmsProvider();
+  const smsConfigured = smsProvider !== 'none';
 
   return res.json({
     success: true,
     smsConfigured,
+    smsProvider,
+    lastSmsDiagnostic,
     pendingOtps: db.getActiveOtpsForAdmin(),
   });
 });
@@ -505,11 +647,69 @@ apiRouter.post('/auth/logout', (req, res) => {
   return res.json({ success: true, message: 'Logged out successfully' });
 });
 
-apiRouter.get('/admin/account', (_req, res) => {
+apiRouter.get('/admin/account', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || session.role !== 'admin') {
+    return res.status(401).json({ success: false, message: 'Admin authentication required' });
+  }
   res.json({ success: true, admin: db.getAdminInfo() });
 });
 
-apiRouter.post('/admin/change-password', (req, res) => {
+apiRouter.get('/support-contact', (_req, res) => {
+  res.json({ success: true, supportContact: db.getSupportContact() });
+});
+
+apiRouter.put('/admin/support-contact', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || session.role !== 'admin') {
+    return res.status(401).json({ success: false, message: 'Admin authentication required' });
+  }
+
+  const rawName = String(req.body?.name || '').trim();
+  const rawNameHindi = String(req.body?.nameHindi || '').trim() || rawName;
+  const rawMobile = String(req.body?.mobile || '').replace(/\D/g, '');
+  const rawWhatsappInput = String(req.body?.whatsappNumber || '').replace(/\D/g, '');
+  const rawEmail = String(req.body?.email || '').trim().toLowerCase();
+
+  if (!rawName || rawName.length > 80) {
+    return res.status(400).json({ success: false, message: 'Valid contact name is required (max 80 chars).' });
+  }
+  if (rawNameHindi.length > 80) {
+    return res.status(400).json({ success: false, message: 'Hindi name is too long (max 80 chars).' });
+  }
+  if (rawMobile.length < 10 || rawMobile.length > 15) {
+    return res.status(400).json({ success: false, message: 'Enter a valid 10 to 15 digit mobile number.' });
+  }
+
+  const whatsappNumber =
+    rawWhatsappInput || (rawMobile.length === 10 ? `91${rawMobile}` : rawMobile);
+  if (whatsappNumber.length < 10 || whatsappNumber.length > 15) {
+    return res.status(400).json({ success: false, message: 'Enter a valid WhatsApp number with country code.' });
+  }
+
+  if (!rawEmail || rawEmail.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+    return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
+  }
+
+  const updated = db.updateSupportContact({
+    name: rawName,
+    nameHindi: rawNameHindi,
+    mobile: rawMobile,
+    whatsappNumber,
+    email: rawEmail,
+  });
+
+  return res.json({ success: true, supportContact: updated });
+});
+
+apiRouter.post('/admin/change-password', authRateLimiter, (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || session.role !== 'admin') {
+    return res.status(401).json({ success: false, message: 'Admin authentication required' });
+  }
   const { currentPassword, newPassword } = req.body;
   if (!currentPassword || !newPassword) {
     return res.status(400).json({
@@ -524,8 +724,14 @@ apiRouter.post('/admin/change-password', (req, res) => {
   return res.json(result);
 });
 
-// --- CUSTOMERS ---
+// --- CUSTOMERS (ADMIN OR MATCHING OWNER ONLY) ---
 apiRouter.get('/customers', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || session.role !== 'admin') {
+    return res.status(401).json({ success: false, message: 'Admin authentication required' });
+  }
+
   const { search, tier, district } = req.query;
   let customers = db.getAllCustomers();
 
@@ -554,6 +760,12 @@ apiRouter.get('/customers', (req, res) => {
 });
 
 apiRouter.get('/customers/lookup/:code', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || (session.role !== 'admin' && session.role !== 'operator' && session.role !== 'partner')) {
+    return res.status(401).json({ success: false, message: 'Authorized staff or admin login required' });
+  }
+
   const { code } = req.params;
   const customer = db.getCustomerByMembershipId(code) || db.getCustomerByMobile(code);
   if (!customer) {
@@ -567,6 +779,15 @@ apiRouter.get('/customers/lookup/:code', (req, res) => {
 });
 
 apiRouter.get('/customers/:id', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (
+    !session ||
+    (session.role !== 'admin' && !(session.role === 'customer' && session.customerId === req.params.id))
+  ) {
+    return res.status(401).json({ success: false, message: 'Not authorized to view this farmer profile' });
+  }
+
   const customer = db.getCustomerById(req.params.id);
   if (!customer) {
     return res.status(404).json({ success: false, message: 'Customer not found' });
@@ -575,18 +796,47 @@ apiRouter.get('/customers/:id', (req, res) => {
 });
 
 apiRouter.put('/customers/:id', (req, res) => {
-  const body = { ...(req.body || {}) };
-  if (body.profilePhotoDataUrl !== undefined) {
-    const rawPhoto = typeof body.profilePhotoDataUrl === 'string' ? body.profilePhotoDataUrl.trim() : '';
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  const isAdmin = session?.role === 'admin';
+  const isOwner = session?.role === 'customer' && session.customerId === req.params.id;
+  if (!isAdmin && !isOwner) {
+    return res.status(401).json({ success: false, message: 'Not authorized to update this profile' });
+  }
+
+  const rawBody = req.body || {};
+  const allowedUpdates: Record<string, unknown> = {};
+
+  if (typeof rawBody.fullName === 'string' && rawBody.fullName.trim()) {
+    allowedUpdates.fullName = rawBody.fullName.trim().slice(0, 120);
+  }
+  if (typeof rawBody.village === 'string' && rawBody.village.trim()) {
+    allowedUpdates.village = rawBody.village.trim().slice(0, 100);
+  }
+  if (typeof rawBody.fullAddress === 'string' && rawBody.fullAddress.trim()) {
+    allowedUpdates.fullAddress = rawBody.fullAddress.trim().slice(0, 300);
+  }
+  if (typeof rawBody.district === 'string' && rawBody.district.trim()) {
+    allowedUpdates.district = rawBody.district.trim().slice(0, 100);
+  }
+  if (typeof rawBody.state === 'string' && rawBody.state.trim()) {
+    allowedUpdates.state = rawBody.state.trim().slice(0, 80);
+  }
+  if (rawBody.profilePhotoDataUrl !== undefined) {
+    const rawPhoto = typeof rawBody.profilePhotoDataUrl === 'string' ? rawBody.profilePhotoDataUrl.trim() : '';
     if (rawPhoto === '') {
-      body.profilePhotoDataUrl = undefined;
-    } else if (!rawPhoto.startsWith('data:image/') && !rawPhoto.startsWith('https://')) {
-      delete body.profilePhotoDataUrl;
-    } else {
-      body.profilePhotoDataUrl = rawPhoto;
+      allowedUpdates.profilePhotoDataUrl = undefined;
+    } else if (isSafeImageUrl(rawPhoto)) {
+      allowedUpdates.profilePhotoDataUrl = rawPhoto;
     }
   }
-  const updated = db.updateCustomer(req.params.id, body);
+
+  // Only Admin may manually override membership tier
+  if (isAdmin && ['Bronze', 'Silver', 'Gold', 'Platinum'].includes(rawBody.tier)) {
+    allowedUpdates.tier = rawBody.tier;
+  }
+
+  const updated = db.updateCustomer(req.params.id, allowedUpdates);
   if (!updated) {
     return res.status(404).json({ success: false, message: 'Customer not found' });
   }
@@ -623,12 +873,28 @@ apiRouter.put('/admin/customers/:id/card-access', (req, res) => {
   return res.json({ success: true, customer: updated });
 });
 
-// --- BOOKINGS ---
+// --- BOOKINGS (AUTHENTICATED & SCOPED) ---
 apiRouter.get('/bookings', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session) {
+    return res.status(401).json({ success: false, message: 'Authentication required' });
+  }
+
   const { customerId, status } = req.query;
   let bookings = db.getAllBookings();
 
-  if (customerId && typeof customerId === 'string') {
+  if (session.role === 'customer' && session.customerId) {
+    bookings = bookings.filter((b) => b.customerId === session.customerId);
+  } else if (session.role === 'partner' && session.partnerId) {
+    bookings = bookings.filter((b) => b.partnerId === session.partnerId);
+  } else if (session.role === 'operator' && session.operatorId) {
+    bookings = bookings.filter((b) => b.assignedOperatorId === session.operatorId);
+  } else if (session.role !== 'admin') {
+    return res.status(403).json({ success: false, message: 'Not authorized to list bookings' });
+  }
+
+  if (customerId && typeof customerId === 'string' && session.role === 'admin') {
     bookings = bookings.filter((b) => b.customerId === customerId);
   }
 
@@ -639,7 +905,13 @@ apiRouter.get('/bookings', (req, res) => {
   res.json({ success: true, count: bookings.length, bookings });
 });
 
-apiRouter.post('/bookings/bulk', (req, res) => {
+apiRouter.post('/bookings/bulk', bookingRateLimiter, (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || (session.role !== 'customer' && session.role !== 'admin')) {
+    return res.status(401).json({ success: false, message: 'Please sign in as a Farmer to create bookings.' });
+  }
+
   const {
     customerId,
     items,
@@ -652,7 +924,8 @@ apiRouter.post('/bookings/bulk', (req, res) => {
     couponCode,
   } = req.body;
 
-  const customer = db.getCustomerById(customerId);
+  const effectiveCustomerId = session.role === 'customer' ? session.customerId! : String(customerId || '');
+  const customer = db.getCustomerById(effectiveCustomerId);
   if (!customer) {
     return res.status(404).json({ success: false, message: 'Customer not found' });
   }
@@ -694,9 +967,16 @@ apiRouter.post('/bookings/bulk', (req, res) => {
     const dbService =
       db.getServiceById(item.serviceType) ||
       INITIAL_SERVICES.find((s) => s.id === item.serviceType);
-    const customRateVal = item.customRate && Number(item.customRate) > 0 ? Number(item.customRate) : undefined;
-    const baseRate = customRateVal || (dbService ? dbService.ratePerUnit : 1200);
-    const estimatedCost = Math.round(baseRate * qty);
+    const stdRate = dbService ? dbService.ratePerUnit : 1200;
+    const rawCustomRate = item.customRate !== undefined ? Number(item.customRate) : NaN;
+    const customRateVal =
+      Number.isFinite(rawCustomRate) &&
+      rawCustomRate >= Math.round(stdRate * 0.5) &&
+      rawCustomRate <= stdRate * 10
+        ? rawCustomRate
+        : undefined;
+    const baseRate = customRateVal || stdRate;
+    const estimatedCost = Math.round(baseRate * Math.min(1000, qty));
     const discountAmount = Math.round((estimatedCost * tierDiscountPercent) / 100);
     const afterTierAmount = estimatedCost - discountAmount;
     const resolvedUnit = sanitizeBillingUnit(item.unit, dbService?.unit || 'acres');
@@ -812,7 +1092,13 @@ apiRouter.post('/bookings/bulk', (req, res) => {
   });
 });
 
-apiRouter.post('/bookings', (req, res) => {
+apiRouter.post('/bookings', bookingRateLimiter, (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || (session.role !== 'customer' && session.role !== 'admin')) {
+    return res.status(401).json({ success: false, message: 'Please sign in as a Farmer to create a booking.' });
+  }
+
   const {
     customerId,
     serviceType,
@@ -828,21 +1114,36 @@ apiRouter.post('/bookings', (req, res) => {
     couponCode,
   } = req.body;
 
-  const customer = db.getCustomerById(customerId);
+  const effectiveCustomerId = session.role === 'customer' ? session.customerId! : String(customerId || '');
+  const customer = db.getCustomerById(effectiveCustomerId);
   if (!customer) {
     return res.status(404).json({ success: false, message: 'Customer not found' });
   }
 
-  const dbService = db.getServiceById(serviceType) || INITIAL_SERVICES.find((s) => s.id === serviceType);
-  const baseRate = (customRate && Number(customRate) > 0)
-    ? Number(customRate)
-    : (dbService ? dbService.ratePerUnit : 1200);
-  const estimatedCost = Math.round(baseRate * Number(acresOrHours));
+  const qty = Number(acresOrHours);
+  if (!Number.isFinite(qty) || qty <= 0 || qty > 1000) {
+    return res.status(400).json({ success: false, message: 'Valid units (> 0 and <= 1000) are required' });
+  }
 
-  // Get customer tier discount
+  const dbService = db.getServiceById(serviceType) || INITIAL_SERVICES.find((s) => s.id === serviceType);
+  const stdRate = dbService ? dbService.ratePerUnit : 1200;
+  const rawCustomRate = customRate !== undefined ? Number(customRate) : NaN;
+  const baseRate =
+    Number.isFinite(rawCustomRate) &&
+    rawCustomRate >= Math.round(stdRate * 0.5) &&
+    rawCustomRate <= stdRate * 10
+      ? rawCustomRate
+      : stdRate;
+  const estimatedCost = Math.round(baseRate * qty);
+
+  // Get customer tier discount (0% if card access suspended)
   const tiers = db.getAllTiers();
   const currentTierConfig = tiers.find((t) => t.id === customer.tier);
-  const tierDiscountPercent = currentTierConfig ? currentTierConfig.discountPercent : 5;
+  const tierDiscountPercent = customer.cardAccessRevoked
+    ? 0
+    : currentTierConfig
+    ? currentTierConfig.discountPercent
+    : 5;
   const discountAmount = Math.round((estimatedCost * tierDiscountPercent) / 100);
   const afterTierAmount = estimatedCost - discountAmount;
 
@@ -908,6 +1209,19 @@ apiRouter.post('/bookings', (req, res) => {
 });
 
 apiRouter.put('/bookings/:id/status', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || (session.role !== 'admin' && session.role !== 'partner')) {
+    return res.status(401).json({ success: false, message: 'Admin or owning Partner authentication required' });
+  }
+  const existingBooking = db.getBookingById(req.params.id);
+  if (!existingBooking) {
+    return res.status(404).json({ success: false, message: 'Booking not found' });
+  }
+  if (session.role === 'partner' && existingBooking.partnerId !== session.partnerId) {
+    return res.status(403).json({ success: false, message: 'Not authorized to modify this booking' });
+  }
+
   const { status, assignedOperator } = req.body;
   const booking = db.updateBookingStatus(req.params.id, status, assignedOperator);
   if (!booking) {
@@ -919,9 +1233,17 @@ apiRouter.put('/bookings/:id/status', (req, res) => {
 
 // Live Tracking state & GPS updates (Server-Authoritative + WebSocket broadcast)
 apiRouter.get('/bookings/:id/tracking', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session) {
+    return res.status(401).json({ success: false, message: 'Authentication required to view live tracking' });
+  }
   const booking = db.getBookingById(req.params.id);
   if (!booking) {
     return res.status(404).json({ success: false, message: 'Booking not found' });
+  }
+  if (!canAccessBooking(session, booking)) {
+    return res.status(403).json({ success: false, message: 'Not authorized to track this booking' });
   }
   return res.json({
     success: true,
@@ -981,8 +1303,11 @@ apiRouter.post('/bookings/:id/tracking', (req, res) => {
   if (session.role !== 'operator' && session.role !== 'partner' && session.role !== 'admin') {
     return res.status(403).json({ success: false, message: 'Fleet role authentication required' });
   }
+  if (!canAccessBooking(session, booking)) {
+    return res.status(403).json({ success: false, message: 'Not authorized to update tracking for this booking' });
+  }
 
-  let actorName = 'KhetMitra Fleet';
+  let actorName = 'KrishNova Fleet';
   if (session.role === 'operator' && session.operatorId) {
     const op = db.getOperatorById(session.operatorId);
     if (op) actorName = op.name;
@@ -1006,10 +1331,10 @@ apiRouter.post('/bookings/:id/tracking', (req, res) => {
   const updated = db.updateBookingLiveTracking(booking.id, {
     trackingActive: typeof trackingActive === 'boolean' ? trackingActive : undefined,
     phase: resolvedPhase,
-    operatorLat: typeof lat === 'number' ? lat : undefined,
-    operatorLng: typeof lng === 'number' ? lng : undefined,
-    fieldLat: typeof fieldLat === 'number' ? fieldLat : undefined,
-    fieldLng: typeof fieldLng === 'number' ? fieldLng : undefined,
+    operatorLat: isValidLatitude(lat) ? lat : undefined,
+    operatorLng: isValidLongitude(lng) ? lng : undefined,
+    fieldLat: isValidLatitude(fieldLat) ? fieldLat : undefined,
+    fieldLng: isValidLongitude(fieldLng) ? fieldLng : undefined,
     heading: typeof heading === 'number' ? heading : undefined,
     speedKmh: typeof speedKmh === 'number' ? speedKmh : undefined,
     accuracyMeters: typeof accuracyMeters === 'number' ? accuracyMeters : undefined,
@@ -1030,15 +1355,27 @@ apiRouter.post('/bookings/:id/tracking', (req, res) => {
   });
 });
 
-// Verify service and automate membership upgrade
+// Verify service and automate membership upgrade (ADMIN ONLY)
 apiRouter.post('/bookings/:id/verify', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || session.role !== 'admin') {
+    return res.status(401).json({ success: false, message: 'Only Admin can verify completed bookings.' });
+  }
+
   const { verifiedBy, actualWorkUnits, actualAmountCharged, technicianNotes, fuelUsedLiters } =
     req.body;
 
+  const numUnits = Number(actualWorkUnits);
+  const numAmount = Number(actualAmountCharged);
+  if (!Number.isFinite(numUnits) || numUnits < 0 || !Number.isFinite(numAmount) || numAmount < 0) {
+    return res.status(400).json({ success: false, message: 'Valid actual work units and amount are required.' });
+  }
+
   const result = db.verifyBookingAndEvaluateTier(req.params.id, {
     verifiedBy,
-    actualWorkUnits: Number(actualWorkUnits),
-    actualAmountCharged: Number(actualAmountCharged),
+    actualWorkUnits: numUnits,
+    actualAmountCharged: numAmount,
     technicianNotes,
     fuelUsedLiters: fuelUsedLiters ? Number(fuelUsedLiters) : undefined,
   });
@@ -1064,6 +1401,11 @@ apiRouter.get('/tiers', (_req, res) => {
 });
 
 apiRouter.put('/tiers/:id', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || session.role !== 'admin') {
+    return res.status(401).json({ success: false, message: 'Admin authentication required' });
+  }
   const updated = db.updateTierConfig(req.params.id as MembershipTier, req.body);
   if (!updated) {
     return res.status(404).json({ success: false, message: 'Tier not found' });
@@ -1077,11 +1419,37 @@ apiRouter.get('/gifts', (_req, res) => {
 });
 
 apiRouter.post('/gifts', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || session.role !== 'admin') {
+    return res.status(401).json({ success: false, message: 'Admin authentication required' });
+  }
   const gift = db.createGift(req.body);
   res.status(201).json({ success: true, gift });
 });
 
+apiRouter.delete('/gifts/:id', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || session.role !== 'admin') {
+    return res.status(401).json({ success: false, message: 'Admin authentication required' });
+  }
+  const removed = db.deleteGift(req.params.id);
+  if (!removed) {
+    return res.status(404).json({ success: false, message: 'Reward not found' });
+  }
+  return res.json({ success: true, removed });
+});
+
 apiRouter.post('/customers/:customerId/redeem-gift', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (
+    !session ||
+    (session.role !== 'admin' && !(session.role === 'customer' && session.customerId === req.params.customerId))
+  ) {
+    return res.status(401).json({ success: false, message: 'Authentication required to redeem rewards' });
+  }
   const customer = db.getCustomerById(req.params.customerId);
   if (!customer) {
     return res.status(404).json({ success: false, message: 'Farmer not found' });
@@ -1191,14 +1559,25 @@ apiRouter.put('/coupons/:id/toggle', (req, res) => {
   return res.json({ success: true, coupon: updated });
 });
 
-// --- STATS ---
-apiRouter.get('/stats', (_req, res) => {
+// --- STATS (ADMIN ONLY) ---
+apiRouter.get('/stats', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || session.role !== 'admin') {
+    return res.status(401).json({ success: false, message: 'Admin authentication required' });
+  }
   res.json({ success: true, stats: db.getStats() });
 });
 
-// --- MAINTENANCE SCHEDULE & EQUIPMENT ENDPOINTS ---
+// --- MAINTENANCE SCHEDULE & EQUIPMENT ENDPOINTS (AUTHENTICATED) ---
 apiRouter.get('/maintenance/equipment', (req, res) => {
-  const customerId = req.query.customerId ? String(req.query.customerId) : undefined;
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session) {
+    return res.status(401).json({ success: false, message: 'Authentication required' });
+  }
+  const requestedCustomerId = req.query.customerId ? String(req.query.customerId) : undefined;
+  const customerId = session.role === 'customer' ? session.customerId : requestedCustomerId;
   const ownerType = req.query.ownerType ? (String(req.query.ownerType) as 'farmer' | 'fleet') : undefined;
 
   const equipment = db.getAllEquipment(customerId, ownerType);
@@ -1206,14 +1585,27 @@ apiRouter.get('/maintenance/equipment', (req, res) => {
 });
 
 apiRouter.get('/maintenance/equipment/:id', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session) {
+    return res.status(401).json({ success: false, message: 'Authentication required' });
+  }
   const eq = db.getEquipmentById(req.params.id);
   if (!eq) {
     return res.status(404).json({ success: false, message: 'Equipment not found' });
+  }
+  if (session.role === 'customer' && eq.customerId && eq.customerId !== session.customerId) {
+    return res.status(403).json({ success: false, message: 'Not authorized to view this equipment' });
   }
   return res.json({ success: true, equipment: eq });
 });
 
 apiRouter.post('/maintenance/equipment', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || (session.role !== 'customer' && session.role !== 'admin')) {
+    return res.status(401).json({ success: false, message: 'Authentication required' });
+  }
   const {
     customerId,
     name,
@@ -1232,10 +1624,12 @@ apiRouter.post('/maintenance/equipment', (req, res) => {
 
   const hours = Number(currentHours) || 0;
   const due = Number(nextServiceDueHours) || (hours + 250);
+  const effectiveCustomerId =
+    session.role === 'customer' ? session.customerId : customerId || undefined;
 
   const newEquipment = db.addEquipment({
-    customerId: customerId || undefined,
-    ownerType: customerId ? 'farmer' : 'fleet',
+    customerId: effectiveCustomerId,
+    ownerType: effectiveCustomerId ? 'farmer' : 'fleet',
     name,
     brand: brand || 'Standard',
     model: model || name,
@@ -1271,8 +1665,20 @@ apiRouter.post('/maintenance/equipment', (req, res) => {
 });
 
 apiRouter.put('/maintenance/equipment/:id/hours', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session) {
+    return res.status(401).json({ success: false, message: 'Authentication required' });
+  }
+  const existingEq = db.getEquipmentById(req.params.id);
+  if (!existingEq) {
+    return res.status(404).json({ success: false, message: 'Equipment not found' });
+  }
+  if (session.role !== 'admin' && existingEq.customerId !== session.customerId) {
+    return res.status(403).json({ success: false, message: 'Not authorized to update this equipment' });
+  }
   const { currentHours } = req.body;
-  if (currentHours === undefined || isNaN(Number(currentHours))) {
+  if (currentHours === undefined || isNaN(Number(currentHours)) || Number(currentHours) < 0) {
     return res.status(400).json({ success: false, message: 'Valid currentHours number is required' });
   }
 
@@ -1284,6 +1690,18 @@ apiRouter.put('/maintenance/equipment/:id/hours', (req, res) => {
 });
 
 apiRouter.post('/maintenance/equipment/:id/service', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session) {
+    return res.status(401).json({ success: false, message: 'Authentication required' });
+  }
+  const existingEq = db.getEquipmentById(req.params.id);
+  if (!existingEq) {
+    return res.status(404).json({ success: false, message: 'Equipment not found' });
+  }
+  if (session.role !== 'admin' && existingEq.customerId !== session.customerId) {
+    return res.status(403).json({ success: false, message: 'Not authorized to log service for this equipment' });
+  }
   const { date, hoursAtService, serviceType, serviceTypeHindi, cost, notes, technicianName } = req.body;
 
   if (!serviceType) {
@@ -1311,10 +1729,15 @@ apiRouter.post('/maintenance/equipment/:id/service', (req, res) => {
   });
 });
 
-apiRouter.post('/maintenance/request-mechanic', (req, res) => {
+apiRouter.post('/maintenance/request-mechanic', bookingRateLimiter, (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || (session.role !== 'customer' && session.role !== 'admin')) {
+    return res.status(401).json({ success: false, message: 'Authentication required' });
+  }
   const { customerId, equipmentId, preferredDate, issueDescription, address } = req.body;
-
-  const customer = db.getCustomerById(customerId);
+  const effectiveCustomerId = session.role === 'customer' ? session.customerId! : String(customerId || '');
+  const customer = db.getCustomerById(effectiveCustomerId);
   const equipment = db.getEquipmentById(equipmentId);
 
   if (!customer || !equipment) {
@@ -1345,13 +1768,13 @@ apiRouter.post('/maintenance/request-mechanic', (req, res) => {
 
   return res.json({
     success: true,
-    message: `Mechanic visit scheduled for ${equipment.name}. A certified KhetMitra agri-engineer will visit your farm.`,
+    message: `Mechanic visit scheduled for ${equipment.name}. A certified KrishNova agri-engineer will visit your farm.`,
     booking,
   });
 });
 
 // =====================================================================
-// PARTNER APP (MACHINE OWNER PORTAL — REQUIRES KHETMITRA VERIFICATION)
+// PARTNER APP (MACHINE OWNER PORTAL — REQUIRES KRISHNOVA VERIFICATION)
 // =====================================================================
 
 // Admin: List all partner owner profiles for verification
@@ -1386,8 +1809,41 @@ apiRouter.put('/admin/partners/:id/verify', (req, res) => {
   return res.json({ success: true, partner: updated });
 });
 
-// Partner Owner Registration (starts Pending KhetMitra verification)
-apiRouter.post('/partner/register', (req, res) => {
+// Admin: Verify, adjust, or reject a partner machine's published price
+apiRouter.put('/admin/partner-machines/:id/verify-price', (req, res) => {
+  const token = extractBearerToken(req.headers.authorization);
+  const session = db.getSession(token);
+  if (!session || session.role !== 'admin') {
+    return res.status(401).json({ success: false, message: 'Admin authentication required' });
+  }
+  const { status, note, approvedRate } = req.body || {};
+  if (status !== 'verified' && status !== 'rejected' && status !== 'pending') {
+    return res.status(400).json({ success: false, message: 'Invalid price verification status' });
+  }
+
+  let parsedRate: number | undefined;
+  if (approvedRate !== undefined && approvedRate !== '' && approvedRate !== null) {
+    const n = Number(approvedRate);
+    if (!Number.isFinite(n) || n <= 0 || n > 1_000_000) {
+      return res.status(400).json({ success: false, message: 'Approved rate must be a valid positive number' });
+    }
+    parsedRate = n;
+  }
+
+  const updated = db.setPartnerMachinePriceVerification(
+    req.params.id,
+    status,
+    typeof note === 'string' ? note : undefined,
+    parsedRate
+  );
+  if (!updated) {
+    return res.status(404).json({ success: false, message: 'Partner machine listing not found' });
+  }
+  return res.json({ success: true, machine: updated });
+});
+
+// Partner Owner Registration (starts Pending KrishNova verification)
+apiRouter.post('/partner/register', authRateLimiter, (req, res) => {
   const {
     fullName,
     businessName,
@@ -1445,12 +1901,12 @@ apiRouter.post('/partner/register', (req, res) => {
     requiresVerification: true,
     partner: result.partner,
     message:
-      'Owner profile submitted! You can sign in to the Partner App once KhetMitra verifies your profile.',
+      'Owner profile submitted! You can sign in to the Partner App once KrishNova verifies your profile.',
   });
 });
 
 // Partner Sign In — ONLY allowed if verificationStatus === 'verified'
-apiRouter.post('/partner/login', (req, res) => {
+apiRouter.post('/partner/login', authRateLimiter, (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ success: false, message: 'Email and password are required' });
@@ -1482,7 +1938,7 @@ apiRouter.post('/partner/login', (req, res) => {
       verificationStatus: 'pending',
       partner: check.partner,
       message:
-        'Your owner profile is pending verification by KhetMitra Admin. Sign-in unlocks immediately after approval.',
+        'Your owner profile is pending verification by KrishNova Admin. Sign-in unlocks immediately after approval.',
     });
   }
 
@@ -1493,7 +1949,7 @@ apiRouter.post('/partner/login', (req, res) => {
       partner: check.partner,
       message:
         check.partner.verificationNote ||
-        'Your owner profile verification was declined by KhetMitra Admin.',
+        'Your owner profile verification was declined by KrishNova Admin.',
     });
   }
 
@@ -1678,7 +2134,12 @@ apiRouter.post('/partner/machines', (req, res) => {
     return res.status(404).json({ success: false, message: 'Partner not found' });
   }
 
-  return res.status(201).json({ success: true, machine: created });
+  return res.status(201).json({
+    success: true,
+    machine: created,
+    priceVerificationStatus: created.priceVerificationStatus,
+    message: 'Machine published and sent to Admin for price verification.',
+  });
 });
 
 apiRouter.put('/partner/machines/:id', (req, res) => {
@@ -1765,11 +2226,15 @@ apiRouter.put('/partner/machines/:id', (req, res) => {
   updates.horsepowerOrCapacity = '';
   updates.components = [];
 
-  const updated = db.updatePartnerMachine(session.partnerId, req.params.id, updates);
-  if (!updated) {
+  const updatedResult = db.updatePartnerMachine(session.partnerId, req.params.id, updates);
+  if (!updatedResult) {
     return res.status(404).json({ success: false, message: 'Machine listing not found' });
   }
-  return res.json({ success: true, machine: updated });
+  return res.json({
+    success: true,
+    machine: updatedResult.machine,
+    priceResetForReview: updatedResult.priceResetForReview,
+  });
 });
 
 apiRouter.delete('/partner/machines/:id', (req, res) => {
@@ -1883,7 +2348,7 @@ apiRouter.post('/partner/bookings/:id/assign', (req, res) => {
 // OPERATOR APP (DRIVER PORTAL — GMAIL ID & PASSWORD GIVEN BY OWNER)
 // =====================================================================
 
-apiRouter.post('/operator/login', (req, res) => {
+apiRouter.post('/operator/login', authRateLimiter, (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ success: false, message: 'Gmail ID and password are required' });
@@ -1917,7 +2382,7 @@ apiRouter.post('/operator/login', (req, res) => {
   if (check.status === 'partner_unverified') {
     return res.status(403).json({
       success: false,
-      message: 'Machine owner profile is not verified by KhetMitra yet.',
+      message: 'Machine owner profile is not verified by KrishNova yet.',
     });
   }
 
@@ -2172,7 +2637,7 @@ apiRouter.post('/fairprice/crops', (req, res) => {
     success: true,
     crop: created,
     message:
-      'Crop uploaded! KhetMitra Admin will verify the photo and fair price before buyers can see and buy.',
+      'Crop uploaded! KrishNova Admin will verify the photo and fair price before buyers can see and buy.',
   });
 });
 
@@ -2214,8 +2679,8 @@ apiRouter.put('/fairprice/inquiries/:id/respond', (req, res) => {
   return res.json(result);
 });
 
-// Buyer Registration & KhetMitra Verification Gate
-apiRouter.post('/fairprice/buyer/register', (req, res) => {
+// Buyer Registration & KrishNova Verification Gate
+apiRouter.post('/fairprice/buyer/register', authRateLimiter, (req, res) => {
   const { fullName, businessName, buyerType, email, mobile, district, state, licenseRef, password } =
     req.body;
 
@@ -2262,11 +2727,11 @@ apiRouter.post('/fairprice/buyer/register', (req, res) => {
     requiresVerification: true,
     buyer: result.buyer,
     message:
-      'Buyer profile submitted! KhetMitra Admin verification is required before you can sign in and contact farmers.',
+      'Buyer profile submitted! KrishNova Admin verification is required before you can sign in and contact farmers.',
   });
 });
 
-apiRouter.post('/fairprice/buyer/login', (req, res) => {
+apiRouter.post('/fairprice/buyer/login', authRateLimiter, (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ success: false, message: 'Email and password are required' });
@@ -2298,7 +2763,7 @@ apiRouter.post('/fairprice/buyer/login', (req, res) => {
       verificationStatus: 'pending',
       buyer: check.buyer,
       message:
-        'Your Buyer account is pending KhetMitra verification. Sign-in unlocks after Admin approval.',
+        'Your Buyer account is pending KrishNova verification. Sign-in unlocks after Admin approval.',
     });
   }
 
@@ -2309,7 +2774,7 @@ apiRouter.post('/fairprice/buyer/login', (req, res) => {
       buyer: check.buyer,
       message:
         check.buyer.verificationNote ||
-        'Your Buyer profile verification was declined by KhetMitra Admin.',
+        'Your Buyer profile verification was declined by KrishNova Admin.',
     });
   }
 
@@ -2339,7 +2804,7 @@ apiRouter.get('/fairprice/buyer/dashboard', (req, res) => {
 
   const buyer = db.getCropBuyerById(session.buyerId);
   if (!buyer || buyer.verificationStatus !== 'verified') {
-    return res.status(403).json({ success: false, message: 'KhetMitra buyer verification required' });
+    return res.status(403).json({ success: false, message: 'KrishNova buyer verification required' });
   }
 
   return res.json({
@@ -2356,7 +2821,7 @@ apiRouter.post('/fairprice/inquiries', (req, res) => {
   if (!session || session.role !== 'buyer' || !session.buyerId) {
     return res.status(401).json({
       success: false,
-      message: 'Please sign in as a KhetMitra-verified Buyer to contact farmers and place offers.',
+      message: 'Please sign in as a KrishNova-verified Buyer to contact farmers and place offers.',
     });
   }
 

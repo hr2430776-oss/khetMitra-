@@ -346,11 +346,28 @@ export const MachineryLiveTrackingMap: React.FC<MachineryLiveTrackingMapProps> =
     setFieldPinFeedback(null);
   }, [booking.id]);
 
+  const getTrackingToken = useCallback(() => {
+    try {
+      return (
+        localStorage.getItem('krishnova_admin_token') ||
+        localStorage.getItem('krishnova_partner_token') ||
+        localStorage.getItem('krishnova_operator_token') ||
+        localStorage.getItem('krishnova_customer_token') ||
+        ''
+      );
+    } catch {
+      return '';
+    }
+  }, []);
+
   // Sync latest tracking state over REST on mount / booking switch
   const fetchTrackingState = useCallback(async () => {
     setSyncing(true);
     try {
-      const res = await fetch(`/api/bookings/${booking.id}/tracking`);
+      const token = getTrackingToken();
+      const res = await fetch(`/api/bookings/${booking.id}/tracking`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (!res.ok) return;
       const data = await res.json();
       if (data.success) {
@@ -399,7 +416,13 @@ export const MachineryLiveTrackingMap: React.FC<MachineryLiveTrackingMapProps> =
           return;
         }
         setWsConnected(true);
-        ws?.send(JSON.stringify({ type: 'subscribe', bookingId: booking.id }));
+        ws?.send(
+          JSON.stringify({
+            type: 'subscribe',
+            bookingId: booking.id,
+            token: getTrackingToken(),
+          })
+        );
       };
 
       ws.onmessage = (event) => {
@@ -523,7 +546,7 @@ export const MachineryLiveTrackingMap: React.FC<MachineryLiveTrackingMapProps> =
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         try {
-          const token = localStorage.getItem('khetmitra_customer_token') || '';
+          const token = localStorage.getItem('krishnova_customer_token') || '';
           const res = await fetch(`/api/bookings/${booking.id}/tracking`, {
             method: 'POST',
             headers: {

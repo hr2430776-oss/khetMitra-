@@ -4,8 +4,8 @@
   "tiers": [
     {
       "id": "Bronze",
-      "name": "Bronze Mitra",
-      "nameHindi": "कांस्य मित्र",
+      "name": "Bronze Nova",
+      "nameHindi": "कांस्य नोवा",
       "minBookings": 0,
       "minSpend": 0,
       "discountPercent": 5,
@@ -24,12 +24,12 @@
       "giftReward": "Welcome Agri-Kit (Lubricant + Seed Sample)",
       "giftRewardHindi": "स्वागत कृषि किट (लूब्रिकेट तेल + बीज नमूना)",
       "accentHex": "#CD7F32",
-      "badgeLabel": "KhetMitra Starter"
+      "badgeLabel": "KrishNova Starter"
     },
     {
       "id": "Silver",
-      "name": "Silver Mitra",
-      "nameHindi": "रजत मित्र",
+      "name": "Silver Nova",
+      "nameHindi": "रजत नोवा",
       "minBookings": 3,
       "minSpend": 8000,
       "discountPercent": 10,
@@ -52,8 +52,8 @@
     },
     {
       "id": "Gold",
-      "name": "Gold Mitra",
-      "nameHindi": "स्वर्ण मित्र",
+      "name": "Gold Nova",
+      "nameHindi": "स्वर्ण नोवा",
       "minBookings": 6,
       "minSpend": 25000,
       "discountPercent": 15,
@@ -78,8 +78,8 @@
     },
     {
       "id": "Platinum",
-      "name": "Platinum Mitra",
-      "nameHindi": "प्लैटिनम मित्र",
+      "name": "Platinum Nova",
+      "nameHindi": "प्लैटिनम नोवा",
       "minBookings": 11,
       "minSpend": 50000,
       "discountPercent": 20,
@@ -216,10 +216,10 @@
       "active": true
     },
     {
-      "id": "cpn_mitra_5",
-      "code": "MITRA5",
-      "title": "KhetMitra Direct 5% Bonus",
-      "titleHindi": "खेतमित्र 5% अतिरिक्त बचत",
+      "id": "cpn_nova_5",
+      "code": "NOVA5",
+      "title": "KrishNova Direct 5% Bonus",
+      "titleHindi": "KrishNova 5% अतिरिक्त बचत",
       "description": "Extra 5% instant coupon discount up to ₹250 on any equipment booking.",
       "descriptionHindi": "किसी भी मशीनरी बुकिंग पर ₹250 तक की 5% अतिरिक्त छूट।",
       "discountType": "percent",
@@ -376,12 +376,19 @@
   "cropListings": [],
   "cropBuyers": [],
   "cropInquiries": [],
-  "otps": {},
+  "otps": {
+    "9876543210": {
+      "otp": "791666",
+      "expiresAt": 1797656374027,
+      "lastSentAt": 1797656074027,
+      "attempts": 0
+    }
+  },
   "verifiedRegistrations": {},
   "sessions": {},
   "adminCredentials": {
     "email": "hr2430776@gmail.com",
-    "password": "07071981",
-    "name": "KhetMitra Admin"
+    "name": "KrishNova Admin",
+    "passwordHash": "5bf9aa37d442d9c0dcd91cc816b6f902:5ab515de021c3451c8129a5faf92332505c6de360ce964b0b99ec17fbc478591c7eb13c412c08900451244f67b6d53b138b256af1971fed4bace9afdf1fc216d"
   }
 }

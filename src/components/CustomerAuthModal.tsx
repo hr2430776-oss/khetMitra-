@@ -204,25 +204,44 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
       }
 
       const channel = data.deliveryChannel === 'sms' ? 'sms' : 'in-app';
+      const hasInlineOtp = Boolean(data.otp);
       setDeliveryChannel(channel);
       setMobile(targetMobile);
       setResendCooldown(30);
 
-      if (data.otp) {
+      if (hasInlineOtp) {
         const cleanCode = String(data.otp).replace(/\D/g, '').slice(0, 6);
         setReceivedOtp(cleanCode);
       }
 
       setStep('otp');
-      setInfoNotice(
-        channel === 'sms'
-          ? language === 'hi'
+      if (channel === 'sms') {
+        setInfoNotice(
+          language === 'hi'
             ? `+91 ${targetMobile} पर SMS द्वारा 6 अंकों का OTP भेजा गया है। कृपया OTP दर्ज या पेस्ट करें।`
             : `6-digit OTP sent via SMS to +91 ${targetMobile}. Please enter or paste your OTP.`
-          : language === 'hi'
-          ? `आपका 6 अंकों का OTP प्राप्त हो गया है। कृपया नीचे कोड कॉपी करके पेस्ट या दर्ज करें।`
-          : `Your 6-digit OTP has arrived. Copy and paste or enter the code below.`
-      );
+        );
+      } else if (hasInlineOtp) {
+        setInfoNotice(
+          language === 'hi'
+            ? data.smsFallbackReason === 'delivery_failed'
+              ? `SMS गेटवे से संदेश नहीं गया, इसलिए परीक्षण के लिए OTP नीचे दिखाया गया है।`
+              : `SMS गेटवे सेट नहीं है, इसलिए आपका OTP नीचे दिखाया गया है। इसे कॉपी करके दर्ज करें।`
+            : data.smsFallbackReason === 'delivery_failed'
+            ? `SMS delivery failed, so your 6-digit OTP is shown below for testing.`
+            : `SMS gateway is not configured yet, so your 6-digit OTP is shown below. Copy and enter it to continue.`
+        );
+      } else {
+        setError(
+          language === 'hi'
+            ? data.smsFallbackReason === 'delivery_failed'
+              ? `SMS गेटवे +91 ${targetMobile} पर OTP नहीं भेज सका। कृपया एडमिन से सक्रिय OTP लें या SMS सेटिंग जाँचें।`
+              : `लाइव SMS सेवा अभी सक्रिय नहीं है। एडमिन पैनल (Deploy → Pending OTPs) से अपना OTP प्राप्त करें या पासवर्ड से लॉगिन करें।`
+            : data.smsFallbackReason === 'delivery_failed'
+            ? `The SMS gateway could not deliver the OTP to +91 ${targetMobile}. Ask Admin for the active code or verify your SMS provider settings.`
+            : `Live SMS delivery is not configured on the server yet. Get your active OTP from Admin Panel → Deploy → Pending OTPs, or ask Admin to configure FAST2SMS_API_KEY / Twilio.`
+        );
+      }
     } catch (err: unknown) {
       setError(
         err instanceof Error
@@ -422,7 +441,7 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-extrabold">
-                Khet<span className="text-emerald-300">Mitra</span>
+                Krish<span className="text-emerald-300">Nova</span>
               </h2>
               <p className="text-xs text-emerald-100/90">
                 {step === 'welcome_back'
@@ -803,7 +822,7 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
 
                 <div className="min-w-0 flex-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                    {retrievedAccount.customer.tier} MITRA • {retrievedAccount.customer.membershipId}
+                    {retrievedAccount.customer.tier} NOVA • {retrievedAccount.customer.membershipId}
                   </span>
                   <h3 className="text-lg font-extrabold text-slate-900 truncate">
                     {retrievedAccount.customer.fullName}

@@ -142,8 +142,8 @@ export const FairPriceApp: React.FC<FairPriceAppProps> = ({
     setTimeout(() => setToast(null), 4500);
   };
 
-  const getCustomerToken = () => localStorage.getItem('khetmitra_customer_token') || '';
-  const getBuyerToken = () => localStorage.getItem('khetmitra_buyer_token') || '';
+  const getCustomerToken = () => localStorage.getItem('krishnova_customer_token') || '';
+  const getBuyerToken = () => localStorage.getItem('krishnova_buyer_token') || '';
 
   const loadFairPriceData = useCallback(async () => {
     try {
@@ -290,8 +290,8 @@ export const FairPriceApp: React.FC<FairPriceAppProps> = ({
       showToast(
         'success',
         language === 'hi'
-          ? 'फसल विवरण अपलोड हो गया! खेतमित्र सत्यापन के बाद खरीदार आपसे संपर्क कर सकेंगे।'
-          : 'Crop lot uploaded! Once verified by KhetMitra Admin, buyers can view and buy.'
+          ? 'फसल विवरण अपलोड हो गया! KrishNova सत्यापन के बाद खरीदार आपसे संपर्क कर सकेंगे।'
+          : 'Crop lot uploaded! Once verified by KrishNova Admin, buyers can view and buy.'
       );
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Failed to upload crop');
@@ -388,15 +388,15 @@ export const FairPriceApp: React.FC<FairPriceAppProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white p-0.5 border border-emerald-400/50 flex items-center justify-center shrink-0">
               <img
-                src="/src/assets/images/khetmitra_logo_1793553393710.jpg"
-                alt="KhetMitra Logo"
+                src="/src/assets/images/krishnova_logo_1797645069839.jpg"
+                alt="KrishNova Logo"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-contain rounded-lg"
               />
             </div>
             <div className="min-w-0">
               <h1 className="font-extrabold text-sm sm:text-base text-white truncate leading-none">
-                {language === 'hi' ? 'खेतमित्र उचित मूल्य मंडी' : 'KhetMitra Fair Price App'}
+                {language === 'hi' ? 'KrishNova उचित मूल्य मंडी' : 'KrishNova Fair Price App'}
               </h1>
               <p className="text-[11px] text-emerald-100/85 truncate mt-0.5">
                 {language === 'hi'
@@ -540,7 +540,7 @@ export const FairPriceApp: React.FC<FairPriceAppProps> = ({
                     <p className="text-xs text-slate-600">
                       {language === 'hi'
                         ? 'फसल काटने व भूसा अलग (थ्रेशिंग) करने के बाद सीधे सरकारी मिल या सत्यापित खरीदार को बेचें'
-                        : 'Sell threshed grain directly to Govt Mills / Procurement Centers or KhetMitra-verified Buyers'}
+                        : 'Sell threshed grain directly to Govt Mills / Procurement Centers or KrishNova-verified Buyers'}
                     </p>
                   </div>
                 </div>
@@ -620,13 +620,13 @@ export const FairPriceApp: React.FC<FairPriceAppProps> = ({
                 <Wheat className="w-12 h-12 mx-auto text-emerald-700 opacity-50" />
                 <p className="text-sm font-bold text-slate-700">
                   {language === 'hi'
-                    ? 'अभी तक खेतमित्र द्वारा सत्यापित कोई फसल लॉट उपलब्ध नहीं है।'
-                    : 'No KhetMitra-verified crop lots available yet.'}
+                    ? 'अभी तक KrishNova द्वारा सत्यापित कोई फसल लॉट उपलब्ध नहीं है।'
+                    : 'No KrishNova-verified crop lots available yet.'}
                 </p>
                 <p className="text-xs text-slate-600 max-w-md mx-auto">
                   {language === 'hi'
-                    ? 'किसान अपनी कटी व साफ की गई फसल की फोटो व उचित कीमत अपलोड कर सकते हैं, जो खेतमित्र सत्यापन के बाद यहाँ दिखेगी।'
-                    : 'Farmers can upload their cut & threshed crop photo and asking price. Once verified by KhetMitra Admin, verified buyers can view and buy.'}
+                    ? 'किसान अपनी कटी व साफ की गई फसल की फोटो व उचित कीमत अपलोड कर सकते हैं, जो KrishNova सत्यापन के बाद यहाँ दिखेगी।'
+                    : 'Farmers can upload their cut & threshed crop photo and asking price. Once verified by KrishNova Admin, verified buyers can view and buy.'}
                 </p>
               </div>
             ) : (
@@ -662,7 +662,7 @@ export const FairPriceApp: React.FC<FairPriceAppProps> = ({
                             <div className="text-xs font-bold text-emerald-800 flex items-center gap-1">
                               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                               <span>
-                                {language === 'hi' ? 'खेतमित्र सत्यापित' : 'KhetMitra Verified'} · Grade{' '}
+                                {language === 'hi' ? 'KrishNova सत्यापित' : 'KrishNova Verified'} · Grade{' '}
                                 {crop.grade}
                               </span>
                             </div>
@@ -810,8 +810,8 @@ export const FairPriceApp: React.FC<FairPriceAppProps> = ({
                     </h2>
                     <p className="text-xs text-slate-600 mt-0.5">
                       {language === 'hi'
-                        ? 'खेतमित्र द्वारा सत्यापन के बाद आपकी फसल सरकारी मिल या सत्यापित खरीदारों को दिखेगी।'
-                        : 'After KhetMitra verifies your photo & details, Govt procurement agents & verified buyers can contact you.'}
+                        ? 'KrishNova द्वारा सत्यापन के बाद आपकी फसल सरकारी मिल या सत्यापित खरीदारों को दिखेगी।'
+                        : 'After KrishNova verifies your photo & details, Govt procurement agents & verified buyers can contact you.'}
                     </p>
                   </div>
 
@@ -1087,8 +1087,8 @@ export const FairPriceApp: React.FC<FairPriceAppProps> = ({
                     {submittingCrop
                       ? '...'
                       : language === 'hi'
-                      ? 'खेतमित्र सत्यापन व बिक्री हेतु सबमिट करें'
-                      : 'Upload Crop Lot for KhetMitra Verification'}
+                      ? 'KrishNova सत्यापन व बिक्री हेतु सबमिट करें'
+                      : 'Upload Crop Lot for KrishNova Verification'}
                   </button>
                 </form>
               )}
@@ -1149,7 +1149,7 @@ export const FairPriceApp: React.FC<FairPriceAppProps> = ({
                               ? 'Verified'
                               : c.verificationStatus === 'rejected'
                               ? 'Declined'
-                              : 'Pending KhetMitra'}
+                              : 'Pending KrishNova'}
                           </span>
                         </div>
                         {c.verificationNote && (
@@ -1248,8 +1248,8 @@ export const FairPriceApp: React.FC<FairPriceAppProps> = ({
                 </h2>
                 <p className="text-xs text-slate-600 leading-relaxed">
                   {language === 'hi'
-                    ? 'खरीदार के रूप में पंजीकरण करें। खेतमित्र सत्यापन के बाद आप किसानों की कटी हुई फसल के फोटो, मूल्य देखकर उनसे सीधे संपर्क कर खरीद सकते हैं।'
-                    : 'Register as a Crop Buyer, Mandi Trader, or Grain/Sugar Mill. Once verified by KhetMitra Admin, you can view farmer contact details and send direct purchase offers.'}
+                    ? 'खरीदार के रूप में पंजीकरण करें। KrishNova सत्यापन के बाद आप किसानों की कटी हुई फसल के फोटो, मूल्य देखकर उनसे सीधे संपर्क कर खरीद सकते हैं।'
+                    : 'Register as a Crop Buyer, Mandi Trader, or Grain/Sugar Mill. Once verified by KrishNova Admin, you can view farmer contact details and send direct purchase offers.'}
                 </p>
                 <button
                   type="button"
@@ -1266,7 +1266,7 @@ export const FairPriceApp: React.FC<FairPriceAppProps> = ({
                     <div className="text-xs font-bold text-emerald-800 flex items-center gap-1">
                       <ShieldCheck className="w-4 h-4" />
                       <span>
-                        {language === 'hi' ? 'खेतमित्र सत्यापित खरीदार' : 'Verified by KhetMitra'} ·{' '}
+                        {language === 'hi' ? 'KrishNova सत्यापित खरीदार' : 'Verified by KrishNova'} ·{' '}
                         {buyer.buyerType}
                       </span>
                     </div>

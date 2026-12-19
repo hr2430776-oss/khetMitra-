@@ -1,6 +1,7 @@
 import { Server as HttpServer } from 'http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { db } from './db.ts';
+import { canAccessBooking, isValidLatitude, isValidLongitude } from './security.ts';
 import { Booking, BookingTrackingPhase } from '../src/types.ts';
 
 interface TrackingClient extends WebSocket {
@@ -64,7 +65,11 @@ export function broadcastBookingTracking(booking: Booking) {
 export function attachTrackingWebSocketServer(httpServer: HttpServer) {
   if (wss) return wss;
 
-  wss = new WebSocketServer({ server: httpServer, path: '/ws/tracking' });
+  wss = new WebSocketServer({
+    server: httpServer,
+    path: '/ws/tracking',
+    maxPayload: 16 * 1024,
+  });
 
   wss.on('connection', (ws: TrackingClient) => {
     ws.isAlive = true;
@@ -79,9 +84,19 @@ export function attachTrackingWebSocketServer(httpServer: HttpServer) {
         if (!msg || typeof msg !== 'object') return;
 
         if (msg.type === 'subscribe' && typeof msg.bookingId === 'string') {
+          const token = typeof msg.token === 'string' ? msg.token : '';
+          const session = db.getSession(token);
+          if (!session) {
+            ws.send(JSON.stringify({ type: 'tracking:error', message: 'Authentication required to view live tracking' }));
+            return;
+          }
           const booking = db.getBookingById(msg.bookingId);
           if (!booking) {
             ws.send(JSON.stringify({ type: 'tracking:error', message: 'Booking not found' }));
+            return;
+          }
+          if (!canAccessBooking(session, booking)) {
+            ws.send(JSON.stringify({ type: 'tracking:error', message: 'Not authorized for this booking' }));
             return;
           }
           joinRoom(ws, booking.id);
@@ -121,7 +136,21 @@ export function attachTrackingWebSocketServer(httpServer: HttpServer) {
             return;
           }
 
-          let actorName = 'KhetMitra Fleet';
+          const targetBooking = db.getBookingById(msg.bookingId);
+          if (!targetBooking || !canAccessBooking(session, targetBooking)) {
+            ws.send(
+              JSON.stringify({
+                type: 'tracking:error',
+                message: 'Not authorized to update location for this booking',
+              })
+            );
+            return;
+          }
+
+          const validLat = isValidLatitude(msg.lat) ? msg.lat : undefined;
+          const validLng = isValidLongitude(msg.lng) ? msg.lng : undefined;
+
+          let actorName = 'KrishNova Fleet';
           const actorRole: 'operator' | 'partner' | 'admin' = session.role;
           if (session.role === 'operator' && session.operatorId) {
             const op = db.getOperatorById(session.operatorId);
@@ -136,13 +165,18 @@ export function attachTrackingWebSocketServer(httpServer: HttpServer) {
           const updated = db.updateBookingLiveTracking(msg.bookingId, {
             trackingActive: typeof msg.trackingActive === 'boolean' ? msg.trackingActive : true,
             phase: msg.phase as BookingTrackingPhase | undefined,
-            operatorLat: typeof msg.lat === 'number' ? msg.lat : undefined,
-            operatorLng: typeof msg.lng === 'number' ? msg.lng : undefined,
-            heading: typeof msg.heading === 'number' ? msg.heading : undefined,
-            speedKmh: typeof msg.speedKmh === 'number' ? msg.speedKmh : undefined,
-            accuracyMeters: typeof msg.accuracyMeters === 'number' ? msg.accuracyMeters : undefined,
-            etaMinutes: typeof msg.etaMinutes === 'number' ? msg.etaMinutes : undefined,
-            distanceKm: typeof msg.distanceKm === 'number' ? msg.distanceKm : undefined,
+            operatorLat: validLat,
+            operatorLng: validLng,
+            heading: typeof msg.heading === 'number' && Number.isFinite(msg.heading) ? msg.heading : undefined,
+            speedKmh: typeof msg.speedKmh === 'number' && Number.isFinite(msg.speedKmh) ? msg.speedKmh : undefined,
+            accuracyMeters:
+              typeof msg.accuracyMeters === 'number' && Number.isFinite(msg.accuracyMeters)
+                ? msg.accuracyMeters
+                : undefined,
+            etaMinutes:
+              typeof msg.etaMinutes === 'number' && Number.isFinite(msg.etaMinutes) ? msg.etaMinutes : undefined,
+            distanceKm:
+              typeof msg.distanceKm === 'number' && Number.isFinite(msg.distanceKm) ? msg.distanceKm : undefined,
             sharedByName: actorName,
             sharedByRole: actorRole,
           });
